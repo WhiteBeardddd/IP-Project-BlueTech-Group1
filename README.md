@@ -13,7 +13,8 @@ BlueTech/
 │   └── system-b/
 │       ├── frontend/        # Next.js (system-b-frontend)
 │       └── backend/         # NestJS  (system-b-backend)
-├── packages/                # reserved for shared code
+├── packages/
+│   └── shared/              # @bluetech/shared: types, DTOs, API contracts, HRMS SQL schema
 ├── .gitignore
 ├── package.json
 ├── pnpm-workspace.yaml

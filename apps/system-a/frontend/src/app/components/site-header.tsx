@@ -1,30 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-
-function BriefcaseIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="4" y="7" width="16" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.6" /><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 12h16m-10 0v2h4v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
+import { usePathname, useRouter } from "next/navigation";
+import { homeFor, useAuth } from "@/lib/auth";
+import { BriefcaseIcon } from "./icons";
 
 export default function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { account, logout } = useAuth();
+
   const links = [
     { href: "/", label: "Home" },
     { href: "/jobs", label: "Jobs" },
     { href: "/about", label: "About" },
   ];
+  if (account) links.push({ href: homeFor(account.role), label: account.role === "JOB_BOARD_ADMIN" ? "Admin" : "My jobs" });
 
-  return <header className="topbar">
-    <div className="topbar-inner">
-      <Link className="brand" href="/" aria-label="BlueTech Job Board home">
-        <span className="brand-mark"><BriefcaseIcon /></span>
-        <span className="brand-copy"><strong>BlueTech</strong><span>JOB BOARD</span></span>
-      </Link>
-      <nav className="main-nav" aria-label="Main navigation">
-        {links.map(({ href, label }) => <Link key={href} className={`nav-link${pathname === href ? " active" : ""}`} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}
-      </nav>
-      <Link className="header-note" href="/jobs"><span className="status-dot" /> Careers at BlueTech</Link>
-    </div>
-  </header>;
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+  return (
+    <header className="topbar">
+      <div className="topbar-inner">
+        <Link className="brand" href="/" aria-label="BlueTech Job Board home">
+          <span className="brand-mark"><BriefcaseIcon /></span>
+          <span className="brand-copy"><strong>BlueTech</strong><span>JOB BOARD</span></span>
+        </Link>
+        <nav className="main-nav" aria-label="Main navigation">
+          {links.map(({ href, label }) => (
+            <Link key={href} className={`nav-link${isActive(href) ? " active" : ""}`} href={href} aria-current={isActive(href) ? "page" : undefined}>{label}</Link>
+          ))}
+        </nav>
+        {account ? (
+          <div className="header-account">
+            <span className="header-note"><span className="status-dot" /> {account.full_name}</span>
+            <button type="button" className="link-button" onClick={() => { logout(); router.push("/"); }}>Sign out</button>
+          </div>
+        ) : (
+          <Link className="header-note" href="/login"><span className="status-dot" /> For recruiters</Link>
+        )}
+      </div>
+    </header>
+  );
 }

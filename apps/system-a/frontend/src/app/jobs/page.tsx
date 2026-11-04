@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import JobBoard from "../components/job-board";
 
 export const metadata: Metadata = {
@@ -6,11 +7,11 @@ export const metadata: Metadata = {
   description: "Search open BlueTech jobs by role, location, and department.",
 };
 
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ department?: string }> }) {
-  const { department } = await searchParams;
-  const initialDepartment = ["Logistics", "Finance", "Operations", "HR"].includes(department ?? "")
-    ? department as "Logistics" | "Finance" | "Operations" | "HR"
-    : "All";
-
-  return <JobBoard initialDepartment={initialDepartment} />;
+export default function JobsPage() {
+  // JobBoard reads the URL with useSearchParams, which needs a Suspense boundary.
+  return (
+    <Suspense fallback={<main className="main-content jobs-page"><p className="muted-note">Loading positions…</p></main>}>
+      <JobBoard />
+    </Suspense>
+  );
 }
