@@ -15,6 +15,7 @@ Shared TypeScript contracts for System A (Job Board) and System B (HRMS).
 | `src/api/routes.ts` | Ports, route paths, `buildPath()` |
 | `sql/001_hrms_schema.sql` | HRMS (System B) schema |
 | `sql/002_user_roles.sql` | Adds `users.role` for HRMS RBAC |
+| `sql/003_align_existing_hrms.sql` | For HRMS tables created by hand: adds what the backend needs (use instead of 001 + 002) |
 | `sql/101_job_board_schema.sql` | Job Board (System A) schema, stage-transition function, `resumes` bucket |
 
 ## Usage
