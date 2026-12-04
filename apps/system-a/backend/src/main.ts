@@ -5,7 +5,8 @@ import { AppModule } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.enableCors({ origin: process.env.FRONTEND_URL });
+  // A trailing slash would never match the browser's Origin header.
+  app.enableCors({ origin: process.env.FRONTEND_URL?.replace(/\/+$/, '') });
   app.enableShutdownHooks();
   app.useGlobalPipes(
     new ValidationPipe({
