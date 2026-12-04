@@ -49,6 +49,8 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
   private timer?: NodeJS.Timeout;
   private sweeping = false;
   private rerun = false;
+  /** Last sweep failure, so an outage is logged once rather than every few seconds. */
+  private lastSweepError: string | null = null;
 
   constructor(
     private readonly supabase: SupabaseService,
@@ -97,8 +99,15 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
           .order('created_at', { ascending: true })
           .limit(SWEEP_BATCH);
         if (error) {
-          this.logger.error(`Outbox sweep query failed: ${error.message}`);
+          if (error.message !== this.lastSweepError) {
+            this.logger.error(`Outbox sweep query failed: ${error.message} (logged once until it changes)`);
+            this.lastSweepError = error.message;
+          }
           return attempted;
+        }
+        if (this.lastSweepError) {
+          this.logger.log('Outbox sweep recovered');
+          this.lastSweepError = null;
         }
         // In order: the Job Board should see stage changes in the order they happened.
         for (const { id } of data) {

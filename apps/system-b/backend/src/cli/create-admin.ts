@@ -5,6 +5,7 @@
  *
  * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from .env or the environment.
  */
+import '../trust-system-ca.js';
 import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { HRMS_DB_SCHEMA, type Database } from '@bluetech/shared';

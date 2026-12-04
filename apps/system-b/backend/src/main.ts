@@ -1,3 +1,4 @@
+import './trust-system-ca.js';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { PORTS } from '@bluetech/shared';
