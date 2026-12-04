@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import LoginForm from "./login-form";
+import { Suspense } from "react";
+import AuthForm from "../components/auth-form";
 
-export const metadata: Metadata = {
-  title: "Recruiter sign in | BlueTech Careers",
-};
+export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
-  return <LoginForm />;
+  return <Suspense><AuthForm mode="login" /></Suspense>;
 }

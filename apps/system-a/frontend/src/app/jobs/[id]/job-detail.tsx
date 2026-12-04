@@ -1,197 +1,201 @@
 "use client";
 
-import type { JobDetail, SubmitApplicationResponse } from "@bluetech/shared";
-import {
-  buildPath,
-  JOB_BOARD_ROUTES,
-  RESUME_FORM_FIELD,
-  RESUME_MAX_BYTES,
-  RESUME_MIME_TYPES,
-} from "@bluetech/shared";
+import { ArrowLeft, Buildings, CalendarBlank, CheckCircle, Clock, FileArrowUp, MapPin, UsersThree } from "@phosphor-icons/react";
+import type { MyApplication, MyApplicationDetail, PublicJobDetail, ScreeningAnswer } from "@bluetech/shared";
+import { buildPath, JOB_BOARD_ROUTES, RESUME_FORM_FIELD, RESUME_MAX_BYTES, RESUME_MIME_TYPES } from "@bluetech/shared";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { api, ApiError, errorText } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatDate, salaryRange, timeAgo } from "@/lib/format";
-import { BriefcaseIcon, CheckIcon, PinIcon } from "../../components/icons";
+import { useResource } from "@/lib/use-resource";
+import { Alert, EmptyState, LoadError, StaleNotice, StatusPill } from "../../components/ui";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "missing" }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; job: JobDetail };
+type JobView = PublicJobDetail & { stale: boolean };
 
 export default function JobDetailView({ id }: { id: string }) {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const { account, ready, request } = useAuth();
+  const job = useResource<JobView | null>(
+    () => api<JobView>(buildPath(JOB_BOARD_ROUTES.job, { id })).catch((err) => {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }),
+    [id],
+  );
+  const isApplicant = account?.role === "APPLICANT";
+  const mine = useResource(() => (isApplicant ? request<MyApplication[]>(JOB_BOARD_ROUTES.me.applications) : Promise.resolve([])), [isApplicant]);
+  const [applying, setApplying] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    api<JobDetail>(buildPath(JOB_BOARD_ROUTES.publicJob, { id }), { signal: controller.signal })
-      .then((job) => setState({ kind: "ready", job }))
-      .catch((err) => {
-        if ((err as Error).name === "AbortError") return;
-        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) setState({ kind: "missing" });
-        else setState({ kind: "error", message: errorText(err) });
-      });
-    return () => controller.abort();
-  }, [id]);
-
-  if (state.kind === "loading") return <main className="main-content"><p className="muted-note">Loading job…</p></main>;
-  if (state.kind !== "ready") {
+  if (job.error) return <main className="page container"><LoadError error={job.error} onRetry={job.reload} /></main>;
+  if (job.loading && !job.data) return <main className="page container"><div className="skeleton-block tall" aria-label="Loading" /></main>;
+  const j = job.data;
+  if (!j) {
     return (
-      <main className="main-content">
-        <div className="empty-state">
-          <h2>{state.kind === "missing" ? "This job is no longer open" : "We couldn’t load this job"}</h2>
-          <p>{state.kind === "missing" ? "It may have been filled or closed. Take a look at our other openings." : state.message}</p>
-          <Link className="search-button" href="/jobs">Browse open positions</Link>
-        </div>
+      <main className="page container">
+        <EmptyState title="This role isn’t open anymore" action={<Link className="btn btn-primary" href="/jobs">See open roles</Link>}>
+          It may have been filled or closed by the hiring team.
+        </EmptyState>
       </main>
     );
   }
 
-  const { job } = state;
-  const salary = salaryRange(job.salary_min, job.salary_max);
+  const pay = salaryRange(j.salary_min, j.salary_max);
+  const existing = mine.data?.find((a) => a.job_id === j.id && a.status !== "WITHDRAWN");
+  const next = `/jobs/${j.id}`;
+
   return (
-    <main className="main-content job-page">
-      <Link className="back-link" href="/jobs">← All positions</Link>
-      <div className="job-page-grid">
-        <article className="job-article">
-          <div className="intro-kicker"><span /> {job.company_name.toUpperCase() || "BLUETECH"} · {job.department.toUpperCase()}</div>
-          <h1>{job.title}</h1>
-          <div className="job-meta">
-            <span className="job-tag type-tag">{job.employment_type}</span>
-            <span className="job-tag department-tag">{job.department}</span>
-            <span className="job-tag">{job.work_setup}</span>
-            <span className="job-location"><PinIcon />{job.location}</span>
+    <main className="page container">
+      <Link className="back-link" href="/jobs"><ArrowLeft size={16} aria-hidden="true" /> All roles</Link>
+      {j.stale && <StaleNotice what="This posting" />}
+
+      <div className="detail-grid">
+        <article className="detail-main">
+          <header className="detail-head">
+            <h1>{j.title}</h1>
+            <div className="job-meta lg">
+              <span><Buildings size={17} aria-hidden="true" />{j.department}</span>
+              <span><MapPin size={17} aria-hidden="true" />{j.location}, {j.work_setup}</span>
+              <span><Clock size={17} aria-hidden="true" />{j.employment_type}</span>
+            </div>
+          </header>
+
+          {j.summary && <p className="detail-summary">{j.summary}</p>}
+          <div className="prose">
+            {j.description.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
           </div>
-          <dl className="fact-row">
-            {salary && <div><dt>Salary</dt><dd>{salary} / month</dd></div>}
-            <div><dt>Posted</dt><dd>{timeAgo(job.published_at)}</dd></div>
-            {job.closes_at && <div><dt>Apply by</dt><dd>{formatDate(job.closes_at)}</dd></div>}
-          </dl>
-          <section className="prose">
-            <h2>About the role</h2>
-            {job.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
-          </section>
-          {job.requirements.length > 0 && (
-            <section className="prose">
-              <h2>What we’re looking for</h2>
-              <ul>{job.requirements.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          {j.responsibilities.length > 0 && (
+            <section className="detail-section">
+              <h2>What you’ll do</h2>
+              <ul className="check-list">{j.responsibilities.map((r) => <li key={r}><CheckCircle size={18} weight="fill" aria-hidden="true" />{r}</li>)}</ul>
             </section>
           )}
+          {j.requirements.length > 0 && (
+            <section className="detail-section">
+              <h2>What we’re looking for</h2>
+              <ul className="check-list">{j.requirements.map((r) => <li key={r}><CheckCircle size={18} aria-hidden="true" />{r}</li>)}</ul>
+            </section>
+          )}
+
+          {applying && isApplicant && !existing && <ApplyForm job={j} onCancel={() => setApplying(false)} />}
         </article>
-        <ApplyForm job={job} />
+
+        <aside className="detail-side">
+          <div className="side-card">
+            {pay && <p className="side-pay">{pay}<small> per month</small></p>}
+            <dl className="side-facts">
+              <div><dt><UsersThree size={16} aria-hidden="true" />Openings</dt><dd>{j.openings}</dd></div>
+              <div><dt><CalendarBlank size={16} aria-hidden="true" />Posted</dt><dd>{j.published_at ? timeAgo(j.published_at) : "-"}</dd></div>
+              {j.closes_at && <div><dt><CalendarBlank size={16} aria-hidden="true" />Apply by</dt><dd>{formatDate(j.closes_at)}</dd></div>}
+            </dl>
+
+            {!ready ? null : !account ? (
+              <div className="side-cta">
+                <Link className="btn btn-primary btn-block" href={`/login?next=${encodeURIComponent(next)}`}>Sign in to apply</Link>
+                <p>New here? <Link className="text-link" href={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link> in under a minute.</p>
+              </div>
+            ) : !isApplicant ? (
+              <p className="side-note">You’re signed in as a portal admin. Applicants apply with their own account.</p>
+            ) : existing ? (
+              <div className="side-cta">
+                <p className="side-applied">You applied {timeAgo(existing.created_at)}.</p>
+                <StatusPill status={existing.status} />
+                <Link className="btn btn-block" href={`/applications/${existing.id}`}>View your application</Link>
+              </div>
+            ) : (
+              <div className="side-cta">
+                <button className="btn btn-primary btn-block" disabled={applying} onClick={() => { setApplying(true); requestAnimationFrame(() => document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>
+                  {applying ? "Fill in the form below" : "Apply for this role"}
+                </button>
+                {j.screening_questions.length > 0 && <p>Includes {j.screening_questions.length} short {j.screening_questions.length === 1 ? "question" : "questions"}.</p>}
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
     </main>
   );
 }
 
-const ACCEPT = ".pdf,.doc,.docx," + RESUME_MIME_TYPES.join(",");
+const ACCEPT = ".pdf,.doc,.docx";
 
-function ApplyForm({ job }: { job: JobDetail }) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [resume, setResume] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+function ApplyForm({ job, onCancel }: { job: PublicJobDetail; onCancel: () => void }) {
+  const { account, request } = useAuth();
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<SubmitApplicationResponse | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function pickFile(file: File | undefined) {
-    setFileError(null);
-    setResume(null);
-    if (!file) return;
-    if (file.size > RESUME_MAX_BYTES) return setFileError(`Please choose a file under ${RESUME_MAX_BYTES / 1024 / 1024} MB.`);
-    if (!(RESUME_MIME_TYPES as readonly string[]).includes(file.type) && !/\.(pdf|docx?)$/i.test(file.name)) {
-      return setFileError("Please upload a PDF or Word document.");
-    }
-    setResume(file);
+  function pick(f: File | null) {
+    setError(null);
+    if (!f) return setFile(null);
+    if (!(RESUME_MIME_TYPES as readonly string[]).includes(f.type)) return setError("Upload your résumé as a PDF or Word document.");
+    if (f.size > RESUME_MAX_BYTES) return setError(`That file is ${(f.size / 1024 / 1024).toFixed(1)} MB. The limit is ${RESUME_MAX_BYTES / 1024 / 1024} MB.`);
+    setFile(f);
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!resume) return setFileError("Please attach your resume.");
-    const form = new FormData(event.currentTarget);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!file) return setError("Attach your résumé to continue.");
+    const f = new FormData(e.currentTarget);
+    const answers: ScreeningAnswer[] = job.screening_questions.map((q) => ({ question_id: q.id, answer: String(f.get(`q-${q.id}`) ?? "").trim() }));
     const body = new FormData();
-    body.set("full_name", String(form.get("full_name") ?? ""));
-    body.set("email", String(form.get("email") ?? ""));
-    const contact = String(form.get("contact_number") ?? "").trim();
+    body.set(RESUME_FORM_FIELD, file);
+    body.set("answers", JSON.stringify(answers));
+    const contact = String(f.get("contact_number") ?? "").trim();
+    const cover = String(f.get("cover_letter") ?? "").trim();
     if (contact) body.set("contact_number", contact);
-    body.set(
-      "answers",
-      JSON.stringify(
-        job.screening_questions
-          .map((q) => ({ question_id: q.id, answer: (answers[q.id] ?? "").trim() }))
-          .filter((a) => a.answer),
-      ),
-    );
-    body.set(RESUME_FORM_FIELD, resume);
+    if (cover) body.set("cover_letter", cover);
 
-    setSubmitting(true);
+    setBusy(true);
     setError(null);
     try {
-      setDone(await api<SubmitApplicationResponse>(buildPath(JOB_BOARD_ROUTES.apply, { id: job.id }), { body }));
+      const created = await request<MyApplicationDetail>(buildPath(JOB_BOARD_ROUTES.apply, { id: job.id }), { body });
+      router.push(`/applications/${created.id}?applied=1`);
     } catch (err) {
       setError(errorText(err));
-    } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
-  if (done) return <ApplicationReceived job={job} result={done} />;
-
   return (
-    <aside className="apply-card" aria-labelledby="apply-title">
-      <div className="modal-icon"><BriefcaseIcon /></div>
-      <h2 id="apply-title">Apply for this role</h2>
-      <p className="muted-note">No account needed. We’ll give you a private link to follow your application.</p>
-      <form className="form-stack" onSubmit={submit}>
-        <label className="field"><span>Full name *</span><input name="full_name" required maxLength={200} autoComplete="name" /></label>
-        <label className="field"><span>Email *</span><input name="email" type="email" required autoComplete="email" /></label>
-        <label className="field"><span>Contact number</span><input name="contact_number" type="tel" maxLength={50} autoComplete="tel" placeholder="09xx xxx xxxx" /></label>
+    <section id="apply" className="apply-card">
+      <h2>Apply for {job.title}</h2>
+      <p className="section-lede">We’ll send this to the hiring team with your name and email ({account?.email}).</p>
+      <form className="form" onSubmit={submit}>
+        {error && <Alert>{error}</Alert>}
+
+        <div className="field">
+          <span className="label" id="resume-label">Résumé</span>
+          <label className={`dropzone${file ? " has-file" : ""}`}>
+            <input type="file" accept={ACCEPT} aria-labelledby="resume-label" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+            <FileArrowUp size={24} aria-hidden="true" />
+            {file ? <span><strong>{file.name}</strong> ({(file.size / 1024).toFixed(0)} KB). Choose another to replace it.</span> : <span><strong>Choose a file</strong> or drop it here. PDF or Word, up to 5 MB.</span>}
+          </label>
+        </div>
+
+        <label className="field">
+          <span className="label">Mobile number</span>
+          <input name="contact_number" type="tel" autoComplete="tel" defaultValue={account?.contact_number ?? ""} placeholder="09XX XXX XXXX" />
+        </label>
+
         {job.screening_questions.map((q) => (
-          <label className="field" key={q.id}>
-            <span>{q.prompt}{q.required ? " *" : ""}</span>
-            <textarea rows={3} required={q.required} maxLength={5000} value={answers[q.id] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))} />
+          <label key={q.id} className="field">
+            <span className="label">{q.prompt}{!q.required && <span className="optional"> (optional)</span>}</span>
+            <textarea name={`q-${q.id}`} rows={3} required={q.required} maxLength={2000} />
           </label>
         ))}
+
         <label className="field">
-          <span>Resume * <small>(PDF or Word, up to {RESUME_MAX_BYTES / 1024 / 1024} MB)</small></span>
-          <input type="file" accept={ACCEPT} onChange={(e) => pickFile(e.target.files?.[0])} aria-invalid={!!fileError} />
-          {fileError && <small className="field-error" role="alert">{fileError}</small>}
+          <span className="label">Cover letter <span className="optional">(optional)</span></span>
+          <textarea name="cover_letter" rows={6} maxLength={5000} placeholder="Why this role, and what you’d bring to it" />
         </label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="search-button wide" type="submit" disabled={submitting}>{submitting ? "Submitting…" : "Submit application"}</button>
+
+        <div className="form-actions">
+          <button className="btn btn-primary" disabled={busy}>{busy ? "Sending…" : "Submit application"}</button>
+          <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+        </div>
       </form>
-    </aside>
-  );
-}
-
-function ApplicationReceived({ job, result }: { job: JobDetail; result: SubmitApplicationResponse }) {
-  const [copied, setCopied] = useState(false);
-  const statusPath = new URL(result.status_url).pathname;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(result.status_url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
-  return (
-    <aside className="apply-card success" aria-live="polite">
-      <div className="modal-icon success-icon"><CheckIcon /></div>
-      <h2>Application received</h2>
-      <p>Thanks for applying for <strong>{job.title}</strong>. Your reference code is</p>
-      <p className="reference-code">{result.reference_code}</p>
-      <div className="notice">
-        <strong>Save your status link.</strong> It’s the only way to check your application and respond to an offer, and it isn’t emailed yet.
-      </div>
-      <div className="copy-row">
-        <input readOnly value={result.status_url} aria-label="Your status link" onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="secondary-button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-      </div>
-      <Link className="search-button wide" href={statusPath}>View my application status</Link>
-    </aside>
+    </section>
   );
 }

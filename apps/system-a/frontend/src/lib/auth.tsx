@@ -1,8 +1,8 @@
 "use client";
 
-import type { JobBoardAccount, JobBoardLoginResponse, JobBoardRole } from "@bluetech/shared";
+import type { JobBoardAccount, JobBoardLoginResponse, JobBoardRole, RegisterApplicantDto } from "@bluetech/shared";
 import { JOB_BOARD_ROUTES } from "@bluetech/shared";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -28,7 +28,10 @@ interface AuthContextValue {
   account: JobBoardAccount | null;
   token: string | null;
   login: (email: string, password: string) => Promise<JobBoardAccount>;
+  register: (body: RegisterApplicantDto) => Promise<JobBoardAccount>;
   logout: () => void;
+  /** Replace the cached account after a profile update. */
+  setAccount: (account: JobBoardAccount) => void;
   /** `api()` with the bearer token attached; signs out on 401/403. */
   request: <T>(path: string, opts?: Omit<RequestOptions, "token">) => Promise<T>;
 }
@@ -64,17 +67,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api<JobBoardLoginResponse>(JOB_BOARD_ROUTES.auth.login, {
-      body: { email, password },
-    });
-    const next = { token: res.access_token, account: res.account, expiresAt: Date.now() + res.expires_in * 1000 };
+  const store = useCallback((next: StoredSession | null) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      else localStorage.removeItem(STORAGE_KEY);
     } catch {}
     setSession(next);
-    return res.account;
   }, []);
+
+  const signIn = useCallback(
+    (res: JobBoardLoginResponse) => {
+      store({ token: res.access_token, account: res.account, expiresAt: Date.now() + res.expires_in * 1000 });
+      return res.account;
+    },
+    [store],
+  );
+
+  const login = useCallback(
+    async (email: string, password: string) =>
+      signIn(await api<JobBoardLoginResponse>(JOB_BOARD_ROUTES.auth.login, { body: { email, password } })),
+    [signIn],
+  );
+
+  /** Registration signs the new applicant in straight away. */
+  const register = useCallback(
+    async (body: RegisterApplicantDto) =>
+      signIn(await api<JobBoardLoginResponse>(JOB_BOARD_ROUTES.auth.register, { body })),
+    [signIn],
+  );
+
+  const setAccount = useCallback(
+    (account: JobBoardAccount) => setSession((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, account };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    }),
+    [],
+  );
 
   const token = session?.token ?? null;
   const request = useCallback(
@@ -83,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return await api<T>(path, { ...opts, token });
       } catch (err) {
         // Expired token, or the account was suspended: drop the session.
-        if (err instanceof ApiError && (err.status === 401 || (err.status === 403 && /suspended|approval/i.test(err.message)))) {
+        if (err instanceof ApiError && (err.status === 401 || (err.status === 403 && /suspended/i.test(err.message)))) {
           logout();
         }
         throw err;
@@ -94,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const account = session?.account ?? null;
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, account, token, login, logout, request }),
-    [ready, account, token, login, logout, request],
+    () => ({ ready, account, token, login, register, logout, setAccount, request }),
+    [ready, account, token, login, register, logout, setAccount, request],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -106,20 +138,21 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-export const homeFor = (role: JobBoardRole) => (role === "JOB_BOARD_ADMIN" ? "/admin" : "/recruiter");
+export const homeFor = (role: JobBoardRole) => (role === "PORTAL_ADMIN" ? "/admin" : "/applications");
 
 /** Renders children only for a signed-in account with one of `roles`; otherwise redirects. */
 export function RequireRole({ roles, children }: { roles: JobBoardRole[]; children: ReactNode }) {
   const { ready, account } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const allowed = !!account && roles.includes(account.role);
 
   useEffect(() => {
     if (!ready) return;
-    if (!account) router.replace("/login");
+    if (!account) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     else if (!allowed) router.replace(homeFor(account.role));
-  }, [ready, account, allowed, router]);
+  }, [ready, account, allowed, router, pathname]);
 
-  if (!ready || !allowed) return <main className="main-content"><p className="muted-note">Loading…</p></main>;
+  if (!ready || !allowed) return <main className="page"><div className="skeleton-block" aria-label="Loading" /></main>;
   return <>{children}</>;
 }

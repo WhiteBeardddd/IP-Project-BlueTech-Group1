@@ -1,153 +1,75 @@
 "use client";
 
-import type {
-  JobBoardAccount,
-  JobPosting,
-  JobStatus,
-  ModerateJobDto,
-  Paginated,
-  RecruiterAccountStatus,
-} from "@bluetech/shared";
-import { buildPath, JOB_BOARD_ROUTES, JOB_STATUSES, RECRUITER_ACCOUNT_STATUSES } from "@bluetech/shared";
-import { useState } from "react";
-import { errorText } from "@/lib/api";
+import type { PortalOverview } from "@bluetech/shared";
+import { APPLICANT_STATUS_COPY, JOB_BOARD_ROUTES } from "@bluetech/shared";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth";
-import { formatDate } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
-import { AccountStatusBadge, JobStatusBadge, LoadState, PageHeader } from "../components/portal";
+import { LoadError } from "../components/ui";
 
-export default function AdminPage() {
-  const [tab, setTab] = useState<"jobs" | "recruiters">("jobs");
-  return (
-    <main className="main-content portal-page">
-      <PageHeader kicker="JOB BOARD ADMIN" title="Moderation" />
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "jobs"} className={`tab${tab === "jobs" ? " active" : ""}`} onClick={() => setTab("jobs")}>Job postings</button>
-        <button role="tab" aria-selected={tab === "recruiters"} className={`tab${tab === "recruiters" ? " active" : ""}`} onClick={() => setTab("recruiters")}>Recruiters</button>
-      </div>
-      {tab === "jobs" ? <JobModeration /> : <RecruiterModeration />}
-    </main>
-  );
-}
-
-function JobModeration() {
+export default function AdminOverviewPage() {
   const { request } = useAuth();
-  const [status, setStatus] = useState<JobStatus | "">("PENDING_APPROVAL");
-  const jobs = useResource(() => request<Paginated<JobPosting>>(JOB_BOARD_ROUTES.admin.jobs, { query: { status, pageSize: 50 } }), [status]);
-  const [open, setOpen] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function moderate(job: JobPosting, decision: ModerateJobDto["status"]) {
-    let note: string | undefined;
-    if (decision === "REJECTED") {
-      const input = window.prompt(job.status === "PUBLISHED" ? "Why is this posting being taken down? The recruiter will see this." : "What should the recruiter change? They will see this.");
-      if (!input?.trim()) return;
-      note = input.trim();
-    } else if (decision === "CLOSED" && !window.confirm(`Close “${job.title}”? It stops accepting applications.`)) {
-      return;
-    }
-    setError(null);
-    try {
-      await request(buildPath(JOB_BOARD_ROUTES.admin.moderateJob, { id: job.id }), { method: "PATCH", body: { status: decision, moderation_note: note } });
-      jobs.reload();
-    } catch (err) {
-      setError(errorText(err));
-    }
-  }
+  const overview = useResource(() => request<PortalOverview>(JOB_BOARD_ROUTES.admin.overview), []);
+  const o = overview.data;
 
   return (
     <>
-      <div className="filter-list" role="group" aria-label="Filter by status">
-        {(["", ...JOB_STATUSES] as const).map((s) => (
-          <button key={s || "all"} type="button" className={`filter-chip${status === s ? " selected" : ""}`} aria-pressed={status === s} onClick={() => setStatus(s)}>
-            {s === "" ? "All" : s === "PENDING_APPROVAL" ? "Awaiting approval" : s.charAt(0) + s.slice(1).toLowerCase()}
-          </button>
-        ))}
-      </div>
-      {error && <div className="notice error-notice" role="alert">{error}</div>}
-      <LoadState loading={jobs.loading && !jobs.data} error={jobs.error} onRetry={jobs.reload} />
-      {jobs.data?.data.length === 0 && <p className="muted-note">{status === "PENDING_APPROVAL" ? "Nothing waiting for review." : "No postings."}</p>}
-      <div className="moderation-list">
-        {jobs.data?.data.map((job) => (
-          <article className="panel moderation-item" key={job.id}>
-            <div className="panel-heading">
-              <div>
-                <h2 className="panel-title">{job.title}</h2>
-                <p className="muted-note">{job.department} · {job.location} · {job.employment_type} · created {formatDate(job.created_at)}</p>
-              </div>
-              <JobStatusBadge status={job.status} />
-            </div>
-            {job.moderation_note && <p className="notice warning-notice">Note to recruiter: {job.moderation_note}</p>}
-            <button type="button" className="link-button" onClick={() => setOpen(open === job.id ? null : job.id)}>{open === job.id ? "Hide posting" : "Read posting"}</button>
-            {open === job.id && (
-              <div className="prose">
-                {job.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
-                {job.requirements.length > 0 && <ul>{job.requirements.map((r, i) => <li key={i}>{r}</li>)}</ul>}
-              </div>
-            )}
-            <div className="button-row">
-              {job.status === "PENDING_APPROVAL" && <button className="search-button small" onClick={() => moderate(job, "PUBLISHED")}>Approve &amp; publish</button>}
-              {job.status === "PENDING_APPROVAL" && <button className="secondary-button small" onClick={() => moderate(job, "REJECTED")}>Request changes</button>}
-              {job.status === "PUBLISHED" && <button className="secondary-button small" onClick={() => moderate(job, "CLOSED")}>Close</button>}
-              {job.status === "PUBLISHED" && <button className="secondary-button small danger" onClick={() => moderate(job, "REJECTED")}>Take down</button>}
-            </div>
-          </article>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function RecruiterModeration() {
-  const { request } = useAuth();
-  const [status, setStatus] = useState<RecruiterAccountStatus | "">("PENDING");
-  const recruiters = useResource(() => request<Paginated<JobBoardAccount>>(JOB_BOARD_ROUTES.admin.recruiters, { query: { status, pageSize: 50 } }), [status]);
-  const [error, setError] = useState<string | null>(null);
-
-  async function setAccountStatus(account: JobBoardAccount, next: RecruiterAccountStatus) {
-    if (next === "SUSPENDED" && !window.confirm(`Suspend ${account.full_name}? They’ll be signed out and can’t manage jobs until reactivated.`)) return;
-    setError(null);
-    try {
-      await request(buildPath(JOB_BOARD_ROUTES.admin.moderateRecruiter, { id: account.id }), { method: "PATCH", body: { status: next } });
-      recruiters.reload();
-    } catch (err) {
-      setError(errorText(err));
-    }
-  }
-
-  return (
-    <>
-      <div className="filter-list" role="group" aria-label="Filter by status">
-        {(["", ...RECRUITER_ACCOUNT_STATUSES] as const).map((s) => (
-          <button key={s || "all"} type="button" className={`filter-chip${status === s ? " selected" : ""}`} aria-pressed={status === s} onClick={() => setStatus(s)}>
-            {s === "" ? "All" : s.charAt(0) + s.slice(1).toLowerCase()}
-          </button>
-        ))}
-      </div>
-      {error && <div className="notice error-notice" role="alert">{error}</div>}
-      <LoadState loading={recruiters.loading && !recruiters.data} error={recruiters.error} onRetry={recruiters.reload} />
-      {recruiters.data?.data.length === 0 && <p className="muted-note">{status === "PENDING" ? "No accounts waiting for approval." : "No recruiters."}</p>}
-      {!!recruiters.data?.data.length && (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead><tr><th>Recruiter</th><th>Company</th><th>Status</th><th>Registered</th><th /></tr></thead>
-            <tbody>
-              {recruiters.data.data.map((r) => (
-                <tr key={r.id}>
-                  <td><span className="row-title">{r.full_name}</span><span className="row-sub">{r.email}</span></td>
-                  <td>{r.company_name}</td>
-                  <td><AccountStatusBadge status={r.status} /></td>
-                  <td>{formatDate(r.created_at)}</td>
-                  <td className="align-right">
-                    {r.status !== "ACTIVE" && <button className="search-button small" onClick={() => setAccountStatus(r, "ACTIVE")}>{r.status === "PENDING" ? "Approve" : "Reactivate"}</button>}
-                    {r.status === "ACTIVE" && <button className="secondary-button small danger" onClick={() => setAccountStatus(r, "SUSPENDED")}>Suspend</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <header className="page-head row">
+        <div>
+          <h1>Portal overview</h1>
+          <p className="section-lede">Applicant accounts on the Job Board and the health of its link to the HRMS. Recruiting decisions happen in the HRMS.</p>
         </div>
+        <button className="btn btn-ghost" onClick={overview.reload} disabled={overview.loading}>Refresh</button>
+      </header>
+      {overview.error && <LoadError error={overview.error} onRetry={overview.reload} />}
+      {!o && !overview.error && <div className="skeleton-block" aria-label="Loading" />}
+      {o && (
+        <>
+          <section className={`health ${o.integration.hrms_online ? "ok" : "down"}`}>
+            <span className="health-dot" aria-hidden="true" />
+            <div>
+              <strong>{o.integration.hrms_online ? "HRMS connected" : "HRMS unreachable"}</strong>
+              <span>
+                {o.integration.hrms_online ? `Responded in ${o.integration.hrms_latency_ms} ms. ` : "Jobs are served from cache and new applications will fail until it’s back. "}
+                Last webhook {o.integration.last_webhook_at ? timeAgo(o.integration.last_webhook_at) : "never"}.
+              </span>
+            </div>
+            <Link className="text-link" href="/admin/integration">Details</Link>
+          </section>
+
+          <div className="metric-grid">
+            <Metric label="Applicants" value={o.applicants.total} note={`${o.applicants.new_7d} joined this week`} href="/admin/applicants" />
+            <Metric label="Suspended" value={o.applicants.suspended} note="Can’t sign in or apply" href="/admin/applicants?status=SUSPENDED" />
+            <Metric label="Applications" value={o.applications.total} note="Submitted through the portal" />
+            <Metric label="HRMS calls, 24h" value={o.integration.calls_24h} note={`${o.integration.failures_24h} failed${o.integration.avg_duration_ms !== null ? `, avg ${o.integration.avg_duration_ms} ms` : ""}`} href="/admin/integration" />
+            <Metric label="Webhooks in, 24h" value={o.integration.webhooks_24h} note="Status updates from the HRMS" href="/admin/integration" />
+            <Metric label="Emails sent, 24h" value={o.integration.emails_24h} note="Through Brevo" />
+          </div>
+
+          <section className="panel">
+            <h2 className="list-title">Applications by status</h2>
+            <ul className="status-bars">
+              {o.applications.by_status.filter((s) => s.count > 0).map((s) => {
+                const max = Math.max(...o.applications.by_status.map((x) => x.count), 1);
+                return (
+                  <li key={s.status}>
+                    <span>{APPLICANT_STATUS_COPY[s.status].label}</span>
+                    <span className="bar" style={{ width: `${(s.count / max) * 100}%` }} />
+                    <strong>{s.count}</strong>
+                  </li>
+                );
+              })}
+              {o.applications.total === 0 && <li className="muted-text">No applications yet.</li>}
+            </ul>
+          </section>
+        </>
       )}
     </>
   );
+}
+
+function Metric({ label, value, note, href }: { label: string; value: number; note: string; href?: string }) {
+  const body = <><span>{label}</span><strong>{value.toLocaleString("en-PH")}</strong><small>{note}</small></>;
+  return href ? <Link className="metric" href={href}>{body}</Link> : <div className="metric">{body}</div>;
 }
