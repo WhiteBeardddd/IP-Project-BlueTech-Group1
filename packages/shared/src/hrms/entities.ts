@@ -110,6 +110,8 @@ export interface HireResult {
   account_created_for: string | null;
   /** True when the invite email went out through Brevo. */
   invite_emailed: boolean;
+  /** Only set when a login was created but the invite could not be emailed. */
+  temporary_password: string | null;
 }
 
 export interface OnboardingOverviewRow {

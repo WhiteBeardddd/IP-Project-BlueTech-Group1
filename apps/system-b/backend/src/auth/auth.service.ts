@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import type { HrmsJwtPayload, HrmsSession, LoginResponse } from '@bluetech/shared';
 import { EmployeesService } from '../employees/employees.service.js';
 import { UsersService } from '../users/users.service.js';
-import type { LoginBody } from './auth.dto.js';
+import type { ChangePasswordBody, LoginBody } from './auth.dto.js';
 import type { AuthUser } from './auth.types.js';
 
 export const DEFAULT_JWT_EXPIRES_IN_SECONDS = 8 * 60 * 60;
@@ -39,6 +39,11 @@ export class AuthService {
 
   /** Re-reads the user, so a deleted account or changed role shows up here immediately. */
   async me(caller: AuthUser): Promise<HrmsSession> {
+    return this.sessionFor(caller.id);
+  }
+
+  async changePassword(caller: AuthUser, body: ChangePasswordBody): Promise<HrmsSession> {
+    await this.users.changePassword(caller.id, body.current_password, body.new_password);
     return this.sessionFor(caller.id);
   }
 

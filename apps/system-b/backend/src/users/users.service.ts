@@ -9,7 +9,7 @@ import { toHttpException, unwrap } from '../supabase/supabase-error.js';
 import type { CreateUserBody, UpdateUserBody, UserQuery } from './users.dto.js';
 
 /** Every column except `password`. The hash only leaves this service via findCredentials. */
-const USER_COLUMNS = 'id, email, role, created_at';
+const USER_COLUMNS = 'id, email, role, full_name, must_change_password, created_at';
 export const BCRYPT_ROUNDS = 10;
 const NOT_FOUND = 'User not found';
 
@@ -57,7 +57,14 @@ export class UsersService {
     return unwrap(
       await this.db
         .from('users')
-        .insert({ email: body.email.toLowerCase(), password, role: body.role })
+        .insert({
+          email: body.email.toLowerCase(),
+          password,
+          role: body.role,
+          full_name: body.full_name?.trim() || null,
+          // Admin-chosen passwords are temporary: the user picks their own at first login.
+          must_change_password: true,
+        })
         .select(USER_COLUMNS)
         .single(),
     );
@@ -70,13 +77,33 @@ export class UsersService {
     const patch: UsersUpdate = {};
     if (body.email !== undefined) patch.email = body.email.toLowerCase();
     if (body.role !== undefined) patch.role = body.role;
+    if (body.full_name !== undefined) patch.full_name = body.full_name?.trim() || null;
     if (body.password !== undefined) {
       patch.password = await bcrypt.hash(body.password, BCRYPT_ROUNDS);
+      patch.must_change_password = true;
     }
     if (Object.keys(patch).length === 0) throw new BadRequestException('Nothing to update');
     return unwrap(
       await this.db.from('users').update(patch).eq('id', id).select(USER_COLUMNS).single(),
       NOT_FOUND,
+    );
+  }
+
+  /** Self-service password change; clears the "must change password" flag. */
+  async changePassword(id: string, current: string, next: string): Promise<User> {
+    const res = await this.db.from('users').select('password').eq('id', id).single();
+    if (res.error || !res.data) throw new ForbiddenException('Account not found');
+    if (!(await bcrypt.compare(current, res.data.password))) {
+      throw new BadRequestException('Your current password is incorrect');
+    }
+    if (current === next) throw new BadRequestException('Choose a password you have not used here');
+    return unwrap(
+      await this.db
+        .from('users')
+        .update({ password: await bcrypt.hash(next, BCRYPT_ROUNDS), must_change_password: false })
+        .eq('id', id)
+        .select(USER_COLUMNS)
+        .single(),
     );
   }
 

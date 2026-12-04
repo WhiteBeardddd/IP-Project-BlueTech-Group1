@@ -38,6 +38,15 @@ export const HRMS_INTEGRATION_ROUTES = {
 
 export const JOB_BOARD_WEBHOOK_PATH = '/integration/v1/webhooks/hrms';
 
+/** Résumé upload rules, enforced by both the Job Board (first) and the HRMS (again). */
+export const RESUME_FORM_FIELD = 'resume';
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+export const RESUME_MIME_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+] as const;
+
 /** Webhook retry policy (exponential backoff: base * 2^(attempt-1), capped). */
 export const WEBHOOK_RETRY = { maxAttempts: 8, baseDelayMs: 5_000, maxDelayMs: 15 * 60_000 } as const;
 

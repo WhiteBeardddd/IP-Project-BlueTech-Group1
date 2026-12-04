@@ -6,6 +6,7 @@ import { CurrentUser, RequirePermission } from '../auth/auth.decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import { PayrollQueryDto } from '../payroll/payroll.dto.js';
+import { OnboardingService } from '../onboarding/onboarding.service.js';
 import { PayrollService } from '../payroll/payroll.service.js';
 
 class MyAttendanceQuery extends OmitType(AttendanceQueryDto, ['employee_id'] as const) {}
@@ -22,6 +23,7 @@ export class MeController {
     private readonly employees: EmployeesService,
     private readonly attendance: AttendanceService,
     private readonly payroll: PayrollService,
+    private readonly onboarding: OnboardingService,
   ) {}
 
   @Get('profile')
@@ -46,6 +48,12 @@ export class MeController {
     // 404 rather than 403 so other people's payslip ids aren't confirmed to exist.
     if (payslip.employee_id !== employeeId) throw new NotFoundException('Payroll record not found');
     return payslip;
+  }
+
+  /** The caller's onboarding checklist (read-only for employees). */
+  @Get('onboarding')
+  async myOnboarding(@CurrentUser() user: AuthUser) {
+    return this.onboarding.forEmployee(await this.employeeIdOf(user));
   }
 
   private async employeeIdOf(user: AuthUser): Promise<string> {
