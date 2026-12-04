@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { CurrentAccount, Public } from './auth.decorators.js';
-import { LoginBody, RegisterRecruiterBody } from './auth.dto.js';
+import { LoginBody, RegisterApplicantBody } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
 import type { AuthAccount } from './auth.types.js';
 
@@ -17,7 +17,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  register(@Body() body: RegisterRecruiterBody) {
+  register(@Body() body: RegisterApplicantBody) {
     return this.auth.register(body);
   }
 

@@ -1,5 +1,5 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
-import type { JobBoardLoginDto, RegisterRecruiterDto } from '@bluetech/shared';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import type { JobBoardLoginDto, RegisterApplicantDto, UpdateProfileDto } from '@bluetech/shared';
 
 export class LoginBody implements JobBoardLoginDto {
   @IsEmail()
@@ -11,13 +11,13 @@ export class LoginBody implements JobBoardLoginDto {
   password: string;
 }
 
-export class RegisterRecruiterBody implements RegisterRecruiterDto {
+export class RegisterApplicantBody implements RegisterApplicantDto {
   @IsEmail()
   email: string;
 
   @IsString()
-  @MinLength(8)
-  @MaxLength(72)
+  @MinLength(8, { message: 'Password must be at least 8 characters' })
+  @MaxLength(72) // bcrypt only uses the first 72 bytes
   password: string;
 
   @IsString()
@@ -25,8 +25,31 @@ export class RegisterRecruiterBody implements RegisterRecruiterDto {
   @MaxLength(200)
   full_name: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  contact_number?: string | null;
+}
+
+export class UpdateProfileBody implements UpdateProfileDto {
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
-  company_name: string;
+  full_name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  contact_number?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  headline?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  location?: string | null;
 }

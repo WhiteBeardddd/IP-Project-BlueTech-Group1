@@ -1,57 +1,79 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import { IsIn, IsOptional, IsString } from 'class-validator';
-import {
-  RECRUITER_ACCOUNT_STATUSES,
-  type ModerateRecruiterDto,
-  type RecruiterAccountStatus,
-} from '@bluetech/shared';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, HttpCode } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service.js';
-import { Roles } from '../auth/auth.decorators.js';
-import { PaginationQueryDto } from '../common/pagination.js';
-import { JobQueryDto, ModerateJobBody } from '../jobs/jobs.dto.js';
-import { JobsService } from '../jobs/jobs.service.js';
+import { CurrentAccount, Roles } from '../auth/auth.decorators.js';
+import type { AuthAccount } from '../auth/auth.types.js';
+import { HrmsClient } from '../integration/hrms-client.service.js';
+import { IntegrationLogService } from '../integration/integration-log.service.js';
+import { MailService } from '../integration/mail.service.js';
+import {
+  AccountQueryDto,
+  IntegrationLogQueryDto,
+  SetAccountStatusBody,
+  UpdatePortalSettingsBody,
+} from '../portal/portal.dto.js';
+import { PortalService } from '../portal/portal.service.js';
+import { WebhooksService } from '../webhooks/webhooks.service.js';
+import { AdminService } from './admin.service.js';
 
-class RecruiterQuery extends PaginationQueryDto {
-  @IsOptional()
-  @IsIn(RECRUITER_ACCOUNT_STATUSES)
-  status?: RecruiterAccountStatus;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-}
-
-class ModerateRecruiterBody implements ModerateRecruiterDto {
-  @IsIn(RECRUITER_ACCOUNT_STATUSES)
-  status: RecruiterAccountStatus;
-}
-
-/** Job Board Admin: moderates listings and recruiter accounts. */
+/** Portal administration: applicants, homepage content and the integration monitor. */
 @Controller('admin')
-@Roles('JOB_BOARD_ADMIN')
+@Roles('PORTAL_ADMIN')
 export class AdminController {
   constructor(
-    private readonly jobs: JobsService,
+    private readonly admin: AdminService,
     private readonly accounts: AccountsService,
+    private readonly portal: PortalService,
+    private readonly log: IntegrationLogService,
+    private readonly webhooks: WebhooksService,
+    private readonly hrms: HrmsClient,
+    private readonly mail: MailService,
   ) {}
 
-  @Get('jobs')
-  listJobs(@Query() query: JobQueryDto) {
-    return this.jobs.listAll(query);
+  @Get('overview')
+  overview() {
+    return this.admin.overview();
   }
 
-  @Patch('jobs/:id/moderation')
-  moderateJob(@Param('id', ParseUUIDPipe) id: string, @Body() body: ModerateJobBody) {
-    return this.jobs.moderate(id, body);
+  @Get('accounts')
+  accountsList(@Query() query: AccountQueryDto) {
+    return this.accounts.listApplicants(query);
   }
 
-  @Get('recruiters')
-  listRecruiters(@Query() query: RecruiterQuery) {
-    return this.accounts.listRecruiters(query);
+  @Put('accounts/:id/status')
+  setStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: SetAccountStatusBody,
+    @CurrentAccount() account: AuthAccount,
+  ) {
+    return this.accounts.setStatus(id, body.status, account.id);
   }
 
-  @Patch('recruiters/:id/status')
-  moderateRecruiter(@Param('id', ParseUUIDPipe) id: string, @Body() body: ModerateRecruiterBody) {
-    return this.accounts.setRecruiterStatus(id, body.status);
+  @Get('settings')
+  settings() {
+    return this.portal.settings();
+  }
+
+  @Patch('settings')
+  updateSettings(@Body() body: UpdatePortalSettingsBody) {
+    return this.portal.updateSettings(body);
+  }
+
+  @Get('integration/log')
+  integrationLog(@Query() query: IntegrationLogQueryDto) {
+    return this.log.list(query);
+  }
+
+  @Get('integration/webhooks')
+  webhookInbox() {
+    return this.webhooks.inbox();
+  }
+
+  /** Checks the HRMS is reachable and refreshes cached jobs. */
+  @Post('integration/ping')
+  @HttpCode(200)
+  async ping() {
+    this.portal.invalidate();
+    const latency = await this.hrms.ping();
+    return { hrms_online: latency !== null, latency_ms: latency, brevo_configured: this.mail.configured };
   }
 }

@@ -15,7 +15,7 @@ import type { AuthenticatedRequest } from './auth.types.js';
 
 /**
  * Global guard: verifies the bearer token, then re-reads the account so a
- * suspended recruiter loses access immediately rather than at token expiry.
+ * suspended account loses access immediately rather than at token expiry.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -44,13 +44,7 @@ export class JwtAuthGuard implements CanActivate {
       if (err instanceof NotFoundException) throw new UnauthorizedException('Account no longer exists');
       throw err;
     });
-    if (account.status !== 'ACTIVE') {
-      throw new ForbiddenException(
-        account.status === 'PENDING'
-          ? 'Your account is awaiting admin approval'
-          : 'Your account has been suspended',
-      );
-    }
+    if (account.status !== 'ACTIVE') throw new ForbiddenException('Your account has been suspended');
 
     req.user = { id: account.id, email: account.email, role: account.role };
     return true;
