@@ -123,7 +123,7 @@ function RunPayrollDrawer({ onClose, onDone }: { onClose: () => void; onDone: ()
   const already = result?.skipped.filter((s) => s.reason === "already_generated").length ?? 0;
 
   return (
-    <Drawer title="Run payroll" subtitle="Creates a payslip for every Regular, Probationary and Contractual employee." onClose={onClose}>
+    <Drawer title="Run payroll" subtitle="Creates a payslip for every employee who has not resigned or been terminated." onClose={onClose}>
       {result ? (
         <>
           <div className="alert alert-success" role="status">

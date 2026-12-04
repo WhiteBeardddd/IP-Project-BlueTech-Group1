@@ -40,10 +40,14 @@ create table if not exists hrms.employees (
   position           varchar not null,
   department         varchar not null,
   date_hired         date not null default current_date,
-  employment_status  varchar not null default 'Probationary'
-                       check (employment_status in ('Probationary','Regular','Contractual','Resigned','Terminated')),
+  employment_status  varchar not null default 'Probationary',
   created_at         timestamp not null default now()
 );
+-- Replaced rather than created once: databases migrated from CubeTech carry an
+-- older rule that rejects 'Probationary'. Keep in sync with EMPLOYMENT_STATUSES.
+alter table hrms.employees drop constraint if exists employees_employment_status_check;
+alter table hrms.employees add constraint employees_employment_status_check
+  check (employment_status in ('Probationary','Regular','Contractual','Active','On Leave','Resigned','Terminated'));
 
 create table if not exists hrms.salaries (
   id            uuid primary key default gen_random_uuid(),

@@ -200,8 +200,10 @@ export function describeChange(
   let body = copy.detail;
 
   if (to === 'OFFER' && view.offer) {
-    if (view.offer.status === 'ACCEPTED') title = `Offer accepted: ${job}`;
-    else if (view.offer.status === 'PENDING') {
+    if (view.offer.status === 'ACCEPTED') {
+      title = `Offer accepted: ${job}`;
+      body = 'You accepted the offer. HR will finalise your hiring and email your employee login.';
+    } else if (view.offer.status === 'PENDING') {
       const pay = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(
         view.offer.basic_salary + view.offer.allowance,
       );

@@ -23,6 +23,8 @@ const EMPLOYMENT_TONE: Record<EmploymentStatus, Tone> = {
   Regular: "success",
   Probationary: "info",
   Contractual: "warning",
+  Active: "success",
+  "On Leave": "warning",
   Resigned: "muted",
   Terminated: "danger",
 };

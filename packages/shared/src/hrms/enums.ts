@@ -7,10 +7,13 @@
 export const ATTENDANCE_STATUSES = ['Present', 'Late', 'Absent', 'On Leave'] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
+/** Active and On Leave come from the CubeTech employee records and are kept as is. */
 export const EMPLOYMENT_STATUSES = [
   'Probationary',
   'Regular',
   'Contractual',
+  'Active',
+  'On Leave',
   'Resigned',
   'Terminated',
 ] as const;
