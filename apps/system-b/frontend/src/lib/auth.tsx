@@ -27,6 +27,8 @@ interface AuthContextValue {
   session: HrmsSession | null;
   login: (email: string, password: string) => Promise<HrmsSession>;
   logout: () => void;
+  /** Replace the session after the server returns a fresh one (e.g. after a password change). */
+  updateSession: (session: HrmsSession) => void;
   /** Whether the signed-in role holds `permission` (mirrors the backend's checks). */
   can: (permission: HrmsPermission) => boolean;
   /** `api()` with the bearer token attached; signs out on 401. */
@@ -74,6 +76,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.session;
   }, []);
 
+  const updateSession = useCallback((session: HrmsSession) => {
+    setStored((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, session };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const token = stored?.token ?? null;
   const request = useCallback(
     async <T,>(path: string, opts: Omit<RequestOptions, "token"> = {}) => {
@@ -92,8 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const can = useCallback((permission: HrmsPermission) => !!role && hasPermission(role, permission), [role]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, session, login, logout, can, request }),
-    [ready, session, login, logout, can, request],
+    () => ({ ready, session, login, logout, updateSession, can, request }),
+    [ready, session, login, logout, updateSession, can, request],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -106,21 +119,29 @@ export function useAuth(): AuthContextValue {
 
 /** Where a role lands after signing in. */
 export function homeFor(session: HrmsSession): string {
-  return hasPermission(session.role, "viewHrRecords") ? "/" : "/me";
+  if (session.user.must_change_password) return PASSWORD_PATH;
+  if (hasPermission(session.role, "viewDashboard")) return "/";
+  if (hasPermission(session.role, "manageApplicants")) return "/applicants";
+  return "/me";
 }
+
+export const PASSWORD_PATH = "/account/password";
 
 /** Redirects to /login when signed out, and away from pages the role can't use. */
 export function RequireAuth({ permission, children }: { permission?: HrmsPermission; children: ReactNode }) {
   const { ready, session, can } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const allowed = !!session && (!permission || can(permission));
+  // New hires sign in with a temporary password and must replace it first.
+  const mustChange = !!session?.user.must_change_password && pathname !== PASSWORD_PATH;
+  const allowed = !!session && !mustChange && (!permission || can(permission));
 
   useEffect(() => {
     if (!ready) return;
     if (!session) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    else if (mustChange) router.replace(PASSWORD_PATH);
     else if (!allowed) router.replace(homeFor(session));
-  }, [ready, session, allowed, router, pathname]);
+  }, [ready, session, allowed, mustChange, router, pathname]);
 
   if (!ready || !allowed) return <div className="page-loading">Loading…</div>;
   return <>{children}</>;

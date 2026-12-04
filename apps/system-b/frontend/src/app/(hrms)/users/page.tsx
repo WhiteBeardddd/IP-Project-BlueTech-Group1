@@ -68,7 +68,7 @@ function UsersView() {
                 const self = u.id === session?.user.id;
                 return (
                   <tr key={u.id}>
-                    <td>{u.email}{self && <span className="sub">You</span>}</td>
+                    <td>{u.full_name ? <><strong>{u.full_name}</strong><span className="sub">{u.email}{self ? " · You" : ""}{u.must_change_password ? " · temporary password" : ""}</span></> : <>{u.email}{self && <span className="sub">You</span>}</>}</td>
                     <td>
                       <select className="input input-sm" value={u.role} disabled={self} title={self ? "You can’t change your own role" : undefined} onChange={(e) => changeRole(u, e.target.value as HrmsRole)} aria-label={`Role for ${u.email}`}>
                         {HRMS_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
@@ -100,7 +100,7 @@ function NewUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
     setBusy(true);
     setError(null);
     try {
-      await request(HRMS_ROUTES.users, { body: { email: String(f.get("email")), password: String(f.get("password")), role: f.get("role") } });
+      await request(HRMS_ROUTES.users, { body: { email: String(f.get("email")), full_name: String(f.get("full_name") ?? "").trim() || undefined, password: String(f.get("password")), role: f.get("role") } });
       onCreated();
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409 ? "An account with this email already exists." : errorText(err));
@@ -111,6 +111,7 @@ function NewUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
   return (
     <Drawer title="New user" onClose={onClose}>
       <form className="form" onSubmit={submit}>
+        <label className="field"><span>Full name</span><input name="full_name" autoComplete="off" /></label>
         <label className="field"><span>Email</span><input name="email" type="email" required autoComplete="off" /></label>
         <label className="field"><span>Temporary password</span><input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" /><small className="muted">At least 8 characters. Share it with the user securely.</small></label>
         <label className="field"><span>Role</span><select name="role" defaultValue="EMPLOYEE">{HRMS_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</select><small className="muted">For an Employee, use the same email as their employee record.</small></label>

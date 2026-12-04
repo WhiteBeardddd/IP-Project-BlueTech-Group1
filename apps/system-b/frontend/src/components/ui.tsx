@@ -1,12 +1,15 @@
 "use client";
 
 import type {
+  ApplicationStatus,
   AttendanceStatus,
-  CandidateReviewStatus,
   EmploymentStatus,
+  JobStatus,
+  OfferStatus,
   Paginated,
   Payslip,
 } from "@bluetech/shared";
+import { APPLICATION_STATUS_LABELS } from "@bluetech/shared";
 import { useEffect, useRef, type ReactNode } from "react";
 import { formatDate, money } from "@/lib/format";
 
@@ -28,8 +31,82 @@ export const EmploymentBadge = ({ status }: { status: EmploymentStatus }) => <Ba
 const ATTENDANCE_TONE: Record<AttendanceStatus, Tone> = { Present: "success", Late: "warning", Absent: "danger", "On Leave": "info" };
 export const AttendanceBadge = ({ status }: { status: AttendanceStatus }) => <Badge tone={ATTENDANCE_TONE[status]}>{status}</Badge>;
 
-const CANDIDATE_TONE: Record<CandidateReviewStatus, Tone> = { "Pending Review": "warning", Approved: "success", Rejected: "muted" };
-export const CandidateBadge = ({ status }: { status: CandidateReviewStatus }) => <Badge tone={CANDIDATE_TONE[status]}>{status}</Badge>;
+const STAGE_TONE: Record<ApplicationStatus, Tone> = {
+  APPLIED: "muted",
+  SCREENING: "info",
+  INITIAL_INTERVIEW: "info",
+  TECHNICAL_EXAM: "info",
+  FINAL_INTERVIEW: "info",
+  OFFER: "warning",
+  HIRED: "success",
+  REJECTED: "danger",
+  WITHDRAWN: "muted",
+};
+export const StageBadge = ({ status }: { status: ApplicationStatus }) => <Badge tone={STAGE_TONE[status]}>{APPLICATION_STATUS_LABELS[status]}</Badge>;
+
+const JOB_TONE: Record<JobStatus, Tone> = { DRAFT: "muted", OPEN: "success", CLOSED: "danger" };
+const JOB_LABEL: Record<JobStatus, string> = { DRAFT: "Draft", OPEN: "Open", CLOSED: "Closed" };
+export const JobStatusBadge = ({ status }: { status: JobStatus }) => <Badge tone={JOB_TONE[status]}>{JOB_LABEL[status]}</Badge>;
+
+const OFFER_TONE: Record<OfferStatus, Tone> = { PENDING: "warning", ACCEPTED: "success", DECLINED: "danger" };
+const OFFER_LABEL: Record<OfferStatus, string> = { PENDING: "Offer pending", ACCEPTED: "Offer accepted", DECLINED: "Offer declined" };
+export const OfferBadge = ({ status }: { status: OfferStatus }) => <Badge tone={OFFER_TONE[status]}>{OFFER_LABEL[status]}</Badge>;
+
+/** 1–5 stars; click the current value again to clear. */
+export function Stars({ value, onChange, disabled }: { value: number | null; onChange?: (v: number | null) => void; disabled?: boolean }) {
+  return (
+    <span className="stars" role={onChange ? "radiogroup" : undefined} aria-label={`Rating: ${value ?? "none"} of 5`}>
+      {[1, 2, 3, 4, 5].map((n) =>
+        onChange ? (
+          <button key={n} type="button" className={`star${value !== null && n <= value ? " on" : ""}`} disabled={disabled} aria-label={`${n} star${n > 1 ? "s" : ""}`} aria-pressed={value === n} onClick={() => onChange(value === n ? null : n)}>★</button>
+        ) : (
+          <span key={n} className={`star${value !== null && n <= value ? " on" : ""}`} aria-hidden="true">★</span>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** Centered dialog for short forms and confirmations. */
+export function Modal({ title, onClose, children, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <header className="modal-head"><h2 id="modal-title">{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button></header>
+        <div className="modal-body">{children}</div>
+        {footer && <footer className="modal-foot">{footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <strong>{title}</strong>
+      {children && <p className="muted">{children}</p>}
+    </div>
+  );
+}
+
+export function Progress({ done, total }: { done: number; total: number }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <span className="progress" title={`${done} of ${total} done`}>
+      <span className="progress-track"><span className="progress-fill" style={{ width: `${pct}%` }} /></span>
+      <span className="progress-label">{done}/{total}</span>
+    </span>
+  );
+}
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
@@ -83,6 +160,8 @@ export function Drawer({ title, subtitle, onClose, children, footer }: { title: 
     const previous = document.activeElement as HTMLElement | null;
     panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
+      // A dialog opened from inside the drawer handles its own keys.
+      if (document.querySelector(".modal")) return;
       if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab" || !panel.current) return;
       const focusable = panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])");
