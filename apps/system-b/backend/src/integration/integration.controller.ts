@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiExtraModels, ApiSecurity, getSchemaPath } from '@nestjs/swagger';
 import { RESUME_FORM_FIELD, RESUME_MAX_BYTES } from '@bluetech/shared';
 import { Public } from '../auth/auth.decorators.js';
 import type { UploadedResume } from '../common/resume-file.js';
@@ -32,6 +33,7 @@ import { IntegrationApiKeyGuard } from './integration-api-key.guard.js';
  * Applicant ownership is enforced with `applicant_ref` (the Job Board account id).
  */
 @Controller('integration/v1')
+@ApiSecurity('integrationKey')
 @Public()
 @UseGuards(IntegrationApiKeyGuard)
 export class IntegrationController {
@@ -56,6 +58,9 @@ export class IntegrationController {
   }
 
   @Post('applications')
+  @ApiConsumes('multipart/form-data')
+  @ApiExtraModels(SubmitApplicationBody)
+  @ApiBody({ schema: { allOf: [{ $ref: getSchemaPath(SubmitApplicationBody) }, { type: 'object', required: ['resume'], properties: { resume: { type: 'string', format: 'binary', description: 'PDF, DOC or DOCX, maximum 5 MB.' } } }] } })
   @UseInterceptors(
     FileInterceptor(RESUME_FORM_FIELD, { limits: { fileSize: RESUME_MAX_BYTES, files: 1 } }),
   )

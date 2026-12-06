@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -16,6 +17,7 @@ import { WebhookDispatcherService } from '../outbox/webhook-dispatcher.service.j
 import { CreateDepartmentBody, UpdateCompanySettingsBody, UpdateDepartmentBody } from './settings.dto.js';
 import { SettingsService } from './settings.service.js';
 
+@ApiBearerAuth()
 @Controller('settings')
 export class SettingsController {
   constructor(

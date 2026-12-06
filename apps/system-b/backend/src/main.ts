@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { PORTS } from '@bluetech/shared';
 import { AppModule } from './app.module.js';
+import { setupApiDocs } from './api-docs.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,6 +16,7 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  setupApiDocs(app);
   await app.listen(process.env.PORT ?? process.env.SYSTEM_B_PORT ?? PORTS.systemBBackend);
 }
 void bootstrap();

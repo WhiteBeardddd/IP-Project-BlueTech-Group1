@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { PORTS } from '@bluetech/shared';
 import { AppModule } from './app.module.js';
+import { setupApiDocs } from './api-docs.js';
 
 async function bootstrap() {
   // rawBody: HRMS webhooks are verified with an HMAC over the exact bytes received.
@@ -17,6 +18,7 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  setupApiDocs(app);
   await app.listen(process.env.PORT ?? process.env.SYSTEM_A_PORT ?? PORTS.systemABackend);
 }
 void bootstrap();

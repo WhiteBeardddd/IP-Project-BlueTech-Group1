@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -18,6 +19,7 @@ import {
 } from './attendance.dto.js';
 import { AttendanceService } from './attendance.service.js';
 
+@ApiBearerAuth()
 @Controller('attendance')
 @RequirePermission('viewHrRecords')
 export class AttendanceController {

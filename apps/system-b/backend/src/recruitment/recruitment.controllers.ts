@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -26,6 +27,7 @@ import { CreateJobBody, JobQueryDto, SetJobStatusBody, UpdateJobBody } from './j
 import { JobsService } from './jobs.service.js';
 
 /** Job postings, managed by Talent Acquisition. Open jobs appear on the Job Board. */
+@ApiBearerAuth()
 @Controller('jobs')
 @RequirePermission('manageJobs')
 export class JobsController {
@@ -68,6 +70,7 @@ export class JobsController {
 }
 
 /** The applicant pipeline (recruitment board). */
+@ApiBearerAuth()
 @Controller('applications')
 @RequirePermission('manageApplicants')
 export class ApplicationsController {

@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiExtraModels, getSchemaPath } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -21,6 +22,7 @@ import { ApplyBody, OfferResponseBody, WithdrawBody } from './applicant.dto.js';
 import { ApplicantService } from './applicant.service.js';
 
 /** Applying requires an applicant account. */
+@ApiBearerAuth()
 @Controller()
 @Roles('APPLICANT')
 export class ApplicantController {
@@ -30,6 +32,9 @@ export class ApplicantController {
   ) {}
 
   @Post('jobs/:id/apply')
+  @ApiConsumes('multipart/form-data')
+  @ApiExtraModels(ApplyBody)
+  @ApiBody({ schema: { allOf: [{ $ref: getSchemaPath(ApplyBody) }, { type: 'object', required: ['resume'], properties: { resume: { type: 'string', format: 'binary', description: 'PDF, DOC or DOCX, maximum 5 MB.' } } }] } })
   @UseInterceptors(FileInterceptor(RESUME_FORM_FIELD, { limits: { fileSize: RESUME_MAX_BYTES, files: 1 } }))
   apply(
     @CurrentAccount() account: AuthAccount,
@@ -83,6 +88,7 @@ export class ApplicantController {
 }
 
 /** Profile for any signed-in account (applicants and admins). */
+@ApiBearerAuth()
 @Controller('me/profile')
 export class ProfileController {
   constructor(private readonly accounts: AccountsService) {}
