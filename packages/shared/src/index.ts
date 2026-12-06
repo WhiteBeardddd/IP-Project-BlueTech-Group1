@@ -14,5 +14,6 @@ export * from './job-board/database.types.js';
 export * from './job-board/entities.js';
 
 export * from './integration/contract.js';
+export * from './integration/careers-chat.js';
 
 export * from './api/routes.js';

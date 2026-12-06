@@ -89,8 +89,8 @@ export class IntegrationLogQueryDto extends PaginationQueryDto implements Integr
   direction?: 'OUTBOUND' | 'INBOUND';
 
   @IsOptional()
-  @IsIn(['HRMS', 'BREVO'])
-  target?: 'HRMS' | 'BREVO';
+  @IsIn(['HRMS', 'BREVO', 'GEMINI'])
+  target?: 'HRMS' | 'BREVO' | 'GEMINI';
 
   @IsOptional()
   @Transform(({ value }) => value === true || value === 'true')

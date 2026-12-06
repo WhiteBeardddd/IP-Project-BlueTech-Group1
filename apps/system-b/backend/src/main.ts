@@ -7,7 +7,7 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   // A trailing slash would never match the browser's Origin header.
-  app.enableCors({ origin: process.env.FRONTEND_URL?.replace(/\/+$/, '') });
+  app.enableCors({ origin: (process.env.SYSTEM_B_FRONTEND_URL ?? process.env.FRONTEND_URL ?? 'http://localhost:3001').replace(/\/+$/, '') });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -15,6 +15,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-  await app.listen(process.env.PORT ?? PORTS.systemBBackend);
+  await app.listen(process.env.PORT ?? process.env.SYSTEM_B_PORT ?? PORTS.systemBBackend);
 }
 void bootstrap();

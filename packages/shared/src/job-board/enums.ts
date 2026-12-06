@@ -10,4 +10,4 @@ export const INTEGRATION_DIRECTIONS = ['OUTBOUND', 'INBOUND'] as const;
 export type IntegrationDirection = (typeof INTEGRATION_DIRECTIONS)[number];
 
 /** Systems the Job Board talks to. */
-export type IntegrationTarget = 'HRMS' | 'BREVO';
+export type IntegrationTarget = 'HRMS' | 'BREVO' | 'GEMINI';

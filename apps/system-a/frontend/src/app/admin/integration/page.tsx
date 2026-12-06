@@ -37,7 +37,7 @@ export default function IntegrationPage() {
       <header className="page-head row">
         <div>
           <h1>Integration</h1>
-          <p className="section-lede">Every call this portal makes to the HRMS and to Brevo, and every signed webhook the HRMS sends back.</p>
+          <p className="section-lede">Calls to the HRMS, Brevo and Gemini, and signed webhooks from the HRMS. Chat messages and API keys are never included in these logs.</p>
         </div>
         <button className="btn btn-primary" onClick={runPing} disabled={pinging}>{pinging ? "Checking…" : "Check HRMS now"}</button>
       </header>
@@ -60,7 +60,7 @@ export default function IntegrationPage() {
 
 function CallLog() {
   const { request } = useAuth();
-  const [target, setTarget] = useState<"" | "HRMS" | "BREVO">("");
+  const [target, setTarget] = useState<"" | "HRMS" | "BREVO" | "GEMINI">("");
   const [failedOnly, setFailedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const log = useResource(
@@ -75,7 +75,7 @@ function CallLog() {
       <div className="filters">
         <label className="filter-select"><span className="sr-only">Target</span>
           <select value={target} onChange={(e) => { setTarget(e.target.value as typeof target); setPage(1); }} aria-label="Target">
-            <option value="">HRMS and Brevo</option><option value="HRMS">HRMS only</option><option value="BREVO">Brevo only</option>
+            <option value="">All integrations</option><option value="HRMS">HRMS only</option><option value="BREVO">Brevo only</option><option value="GEMINI">Gemini only</option>
           </select>
         </label>
         <label className="check"><input type="checkbox" checked={failedOnly} onChange={(e) => { setFailedOnly(e.target.checked); setPage(1); }} /> Failures only</label>

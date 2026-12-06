@@ -60,6 +60,22 @@ The Job Board's `HrmsClient` logs every call to `job_board.integration_log` and 
 - **Brevo** (`POST https://api.brevo.com/v3/smtp/email`). The Job Board emails applicants on every status change. The HRMS emails new hires their login. If `BREVO_API_KEY` is empty, both log the email instead. If the HRMS cannot email a new hire, the hire result shows the temporary password once, so HR can hand it over.
 - **Nager.Date** (`GET https://date.nager.at/api/v3/PublicHolidays/{year}/PH`). Upcoming holidays on the HRMS dashboard and a notice when today is a holiday. Cached per year; an outage only hides the card.
 
+## Conversational careers assistant
+
+The Job Board's public `POST /chat` calls Google's Gemini API from the backend.
+The browser sends a bounded history of user and assistant turns, plus its current
+page. The backend supplies approved workflow knowledge and public jobs/company
+information through `PortalService`; it never reads the HRMS schema directly or
+includes private applicant/employee data. The model returns structured JSON;
+known source ids map to application-owned links. No generated tools or actions
+are executed. Gemini request metadata is recorded by the existing integration
+monitor with target `GEMINI`; conversation contents are not recorded.
+
+Quick help remains available without Gemini. Provider timeouts, rate limits,
+blocked responses and malformed output fall back to an explicitly labelled
+guide. Per-process request limits bound public usage. See the root README for
+environment setup, API shape, limits and a short conversation demo.
+
 ## Recruitment pipeline
 
 ```

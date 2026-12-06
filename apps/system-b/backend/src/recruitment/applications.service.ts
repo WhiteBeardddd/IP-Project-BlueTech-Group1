@@ -502,6 +502,7 @@ export class ApplicationsService {
   ) {
     const company = (await this.settings.company()).company_name;
     const loginUrl =
+      this.config.get<string>('SYSTEM_B_FRONTEND_URL')?.replace(/\/+$/, '') ??
       this.config.get<string>('FRONTEND_URL')?.replace(/\/+$/, '') ??
       `http://localhost:${PORTS.systemBFrontend}`;
     const lines = [

@@ -123,6 +123,6 @@ export interface AccountQuery extends PaginationQuery {
 
 export interface IntegrationLogQuery extends PaginationQuery {
   direction?: 'OUTBOUND' | 'INBOUND';
-  target?: 'HRMS' | 'BREVO';
+  target?: 'HRMS' | 'BREVO' | 'GEMINI';
   failed_only?: boolean;
 }

@@ -17,6 +17,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design: data owner
 | HRMS to Job Board | **Internal webhooks.** Every pipeline change is written to an outbox in the same transaction, then delivered with an HMAC-SHA256 signature and retried with backoff. The Job Board applies each event once. | HRMS `src/outbox/`, Job Board `src/webhooks/` |
 | Both to Brevo | **External API: transactional email.** Status updates to applicants, HRMS logins for new hires. Without a key, emails are logged instead. | `mail.service.ts` in each backend |
 | HRMS to Nager.Date | **External API: Philippine public holidays.** Dashboard calendar and today's holiday notice. Cached. | HRMS `src/holidays/` |
+| Job Board to Gemini | **External API: conversational careers help.** Multi-turn questions, public job context, source links and suggested follow-ups. | Job Board `src/chat/` |
 
 ## Folder structure
 
@@ -57,15 +58,19 @@ Then in **Project Settings, Data API, Exposed schemas**, add `hrms` and `job_boa
 ### 2. Environment
 
 ```bash
-cp apps/system-a/backend/.env.example apps/system-a/backend/.env
-cp apps/system-b/backend/.env.example apps/system-b/backend/.env
+cp .env.example .env
 ```
 
-Fill in `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and a `JWT_SECRET` in both. Then:
+Use one root `.env` for both backends and their `create-admin` commands. Fill in
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` once. Set separate random
+`SYSTEM_A_JWT_SECRET` and `SYSTEM_B_JWT_SECRET` values (at least 32 characters each).
+Existing backend `.env` files are a fallback; root values take priority. Then:
 
-- Set the **same** random `HRMS_INTEGRATION_API_KEY` in both files. It authenticates the REST calls and signs the webhooks.
-- In the HRMS `.env`, set `JOB_BOARD_API_URL=http://localhost:4000` so webhooks reach the Job Board.
-- Optional: `BREVO_API_KEY` and `MAIL_FROM_EMAIL` (a sender verified in Brevo) in both, to send real emails.
+- Set one random `HRMS_INTEGRATION_API_KEY` in the root file. It authenticates REST calls and signs webhooks for both systems.
+- Keep `HRMS_API_URL=http://localhost:5000` and `JOB_BOARD_API_URL=http://localhost:4000` for local communication.
+- `SYSTEM_A_FRONTEND_URL` and `SYSTEM_B_FRONTEND_URL` configure each backend's CORS origin. Their backend ports are `SYSTEM_A_PORT` and `SYSTEM_B_PORT`.
+- Optional: `BREVO_API_KEY` and `MAIL_FROM_EMAIL` (a sender verified in Brevo), to send real emails.
+- For projects migrated from CubeTech, also run `packages/shared/sql/203_employment_status.sql` after 200, 201 and 202 to allow new hires with Probationary status.
 
 The frontends default to the right local API ports; copy their `.env.example` only to change that.
 
@@ -100,6 +105,50 @@ After editing `packages/shared`, run `pnpm build:shared` if apps are already run
 7. **Settings, Integration** (HRMS) and **Portal admin, Integration** (Job Board) show every call and webhook between the two systems.
 
 ## Tests
+
+### Careers assistant
+
+The **Ask BlueTech** button on the public Job Board opens the careers assistant.
+Add `GEMINI_API_KEY` to the shared root `.env`; `GEMINI_MODEL` defaults to
+`gemini-3.5-flash-lite`. Restart the backend after changing env values. The key
+is sent to Google in a backend request header and is never exposed to the browser.
+
+`POST /chat` accepts `{ message, history?, page?, topicId? }`. History contains
+alternating `{ role: "user" | "assistant", text }` turns, at most 12 messages
+(six exchanges), each at most 1500 characters. `GET /chat/topics` supplies quick
+help topics. Replies include `reply`, `mode`, `sources` and `suggestions`.
+The browser keeps at most 20 exchanges in memory, across navigation; **New
+conversation** clears them and cancels an outstanding request. Reloading clears
+the chat. Messages are sent to Google when Gemini is configured; they are not
+stored in the project database or its integration log.
+
+The assistant uses the application's approved workflow guide and public company
+and job data fetched through the existing internal API. On a job detail page it
+also receives that published job's requirements. It cannot read personal
+application, employee or payroll records, or perform hiring actions. Source ids
+are validated and links are created by the application. Generated wording can
+still be wrong; source links let users check the relevant pages.
+
+Without a key, during an outage, or after blocked/invalid model output, the chat
+clearly switches to quick help topics. There are no automatic Gemini retries.
+The public endpoint permits 12 messages per client IP per minute and at most
+200 Gemini requests per backend process per 24-hour window. These in-memory
+limits reset on restart and are intended for the local demo; multi-instance
+hosting needs a shared limiter. Behind a proxy, configure trusted client IPs
+before relying on per-client quotas.
+
+Actual Gemini requests appear under **Portal admin → Integration → Gemini only**,
+with status, timing and outcome; prompts, generated text and keys are omitted.
+To demonstrate conversation, ask "Can I upload a PDF resume?", then "What about
+Word?", then "And how big can it be?". Also test an unknown hiring deadline:
+the assistant should acknowledge that it is not published rather than invent one.
+
+The approach was informed by the Biosphere FAQ assistant, but uses complete
+user/assistant turns rather than only earlier questions:
+[backend reference](https://github.com/OppenJayme/biosphere-backend/tree/main/src/faq),
+[frontend reference](https://github.com/OppenJayme/biosphere-frontend/blob/main/src/components/faq/FaqAssistantWidget.tsx).
+
+### Backend checks
 
 ```bash
 pnpm --filter system-a-backend test

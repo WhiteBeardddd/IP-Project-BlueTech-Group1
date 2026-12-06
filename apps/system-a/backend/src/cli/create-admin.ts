@@ -4,7 +4,7 @@
  *
  *   pnpm create-admin admin@jobboard.local "a-strong-password" "Admin Name"
  *
- * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from .env or the environment.
+ * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from the root .env or environment.
  */
 import '../trust-system-ca.js';
 import { createClient } from '@supabase/supabase-js';
@@ -12,7 +12,7 @@ import bcrypt from 'bcryptjs';
 import { JOB_BOARD_DB_SCHEMA, type JobBoardDatabase } from '@bluetech/shared';
 
 try {
-  process.loadEnvFile('.env');
+  process.loadEnvFile('../../../.env');
 } catch {
   // No .env file; rely on the environment.
 }

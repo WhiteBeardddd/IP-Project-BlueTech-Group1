@@ -8,6 +8,8 @@ import { ApplicantService } from './applicant/applicant.service.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ChatController } from './chat/chat.controller.js';
+import { ChatService } from './chat/chat.service.js';
 import { IntegrationModule } from './integration/integration.module.js';
 import { PortalService } from './portal/portal.service.js';
 import { PublicController } from './portal/public.controller.js';
@@ -21,15 +23,16 @@ import { WebhooksService } from './webhooks/webhooks.service.js';
  * through IntegrationModule (REST out, webhooks in).
  */
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), SupabaseModule, IntegrationModule, AccountsModule, AuthModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../../../.env', '.env'] }), SupabaseModule, IntegrationModule, AccountsModule, AuthModule],
   controllers: [
     AppController,
     PublicController,
+    ChatController,
     ApplicantController,
     ProfileController,
     WebhooksController,
     AdminController,
   ],
-  providers: [AppService, PortalService, ApplicantService, WebhooksService, AdminService],
+  providers: [AppService, PortalService, ApplicantService, WebhooksService, AdminService, ChatService],
 })
 export class AppModule {}
