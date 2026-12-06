@@ -5,6 +5,7 @@ import SiteHeader from "./components/site-header";
 import CareersAssistant from "./components/careers-assistant";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
+import "./job-board.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -15,20 +16,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1116" },
-  ],
+  themeColor: "#f2f1ed",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <AuthProvider>
           <div className="site">
             <SiteHeader />
-            <div className="site-main">{children}</div>
+            <div className="site-main" id="main-content" tabIndex={-1}>{children}</div>
             <SiteFooter />
             <CareersAssistant />
           </div>

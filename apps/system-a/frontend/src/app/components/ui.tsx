@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Buildings, Clock, MapPin, WarningCircle } from "@phosphor-icons/react";
+import { Clock, MapPin, WarningCircle } from "@phosphor-icons/react";
 import type { ApplicationStatus, PublicJob } from "@bluetech/shared";
 import { APPLICANT_STATUS_COPY } from "@bluetech/shared";
 import Link from "next/link";
@@ -35,20 +35,21 @@ export function JobRow({ job }: { job: PublicJob }) {
   const pay = salaryRange(job.salary_min, job.salary_max);
   return (
     <li>
-      <Link className="job-row" href={`/jobs/${job.id}`}>
+      <Link className="job-row job-card" href={`/jobs/${job.id}`}>
         <div className="job-row-main">
+          <div className="job-company"><span className="job-company-mark" aria-hidden="true">B</span><span>BlueTech<span className="job-company-team">{job.department}</span></span></div>
           <strong className="job-title">{job.title}</strong>
           {job.summary && <p className="job-summary">{job.summary}</p>}
           <div className="job-meta">
-            <span><Buildings size={15} aria-hidden="true" />{job.department}</span>
-            <span><MapPin size={15} aria-hidden="true" />{job.location}, {job.work_setup}</span>
+            <span><MapPin size={15} aria-hidden="true" />{job.location}</span>
             <span><Clock size={15} aria-hidden="true" />{job.employment_type}</span>
           </div>
+          <div className="job-card-tags"><span>{job.work_setup}</span><span>{job.openings} {job.openings === 1 ? "opening" : "openings"}</span></div>
         </div>
         <div className="job-row-side">
-          {pay && <span className="job-pay">{pay}<small>/mo</small></span>}
+          {pay ? <span className="job-pay">{pay}<small> / month</small></span> : <span className="job-salary-unlisted">Salary not listed</span>}
           <span className="job-posted">{job.published_at ? `Posted ${timeAgo(job.published_at)}` : ""}</span>
-          <ArrowRight className="job-arrow" size={18} aria-hidden="true" />
+          <span className="job-view-label">View role</span>
         </div>
       </Link>
     </li>

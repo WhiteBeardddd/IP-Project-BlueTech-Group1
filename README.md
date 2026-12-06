@@ -9,6 +9,17 @@ Each system has a Next.js frontend and a NestJS backend. Both use one Supabase p
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design: data ownership, the integration contract and the hiring flow.
 
+## Team workflow
+
+Create a feature branch from the latest `main`, commit and push that branch, then
+open a pull request targeting `main`. Include what changed and how you checked it.
+Have a teammate review before merging, then update your local `main`. Keep `.env`
+and API keys out of commits. Use this PR workflow instead of pushing to `main`.
+
+Repository admins should protect `main` with required pull requests, at least one
+approval, dismissed stale approvals, resolved review conversations, and no force
+pushes or deletions. Apply the rule to administrators too so the workflow is enforced.
+
 ## Integration at a glance
 
 | | Kind | Where |
@@ -95,6 +106,50 @@ The first creates an HRMS Admin, who can add HR Managers, HR Staff and Talent Ac
 After editing `packages/shared`, run `pnpm build:shared` if apps are already running.
 
 ## Try the whole flow
+
+### Public job board
+
+The public homepage and `/jobs` use keyword search, department browsing, work
+arrangement and employment-type filters. Search/filter/page state lives in the
+URL and supports browser Back. Mobile filters collapse behind a Filters button.
+Job cards link to the existing job details and application flow; salary and
+opening counts come from published HRMS postings. Empty states are shown when
+there are no postings; the UI does not fabricate example jobs.
+
+The workplace photograph is stored locally at
+`apps/system-a/frontend/public/images/careers-team.jpg` so it does not depend on
+an external image request at demo time. [Photo source on Unsplash](https://images.unsplash.com/photo-1522071820081-009f0129c71c).
+
+#### Color choices and research
+
+The Job Board uses softened charcoal text (`#353A40`), muted blue actions (`#3E5E87`),
+off-white pages (`#F2F1ED`), ivory cards (`#F8F7F3`) and warm gray sections (`#EAE9E4`). It stays
+light regardless of the operating system's color preference. Colors are defined together
+in `apps/system-a/frontend/src/app/globals.css`, including those used by the chat.
+
+This is a design choice informed by research, not a claim that these exact colors
+increase applications. [Labrecque & Milne (2012)](https://doi.org/10.1007/s11747-010-0245-y)
+studied color associations with brand personality, including blue and competence.
+[Cyr, Head & Larios (2010)](https://doi.org/10.1016/j.ijhcs.2009.08.005) linked
+website color appeal with trust and satisfaction while finding cultural
+differences. [Elliot & Maier (2014)](https://doi.org/10.1146/annurev-psych-010213-115035)
+reviewed context-dependent color effects; there is no universally best job-board
+palette established by these studies. The exact shades are an aesthetic choice.
+
+Calculated contrast ratios for the core palette:
+
+| Pair | Contrast |
+| --- | --- |
+| Body text / page background | 10.15:1 |
+| Secondary text / section background | 4.75:1 |
+| Primary button label / button | 6.32:1 |
+| Input border / input surface | 3.43:1 |
+
+These pairs exceed [WCAG AA's normal-text contrast minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+of 4.5:1 and the 3:1 control-boundary minimum, respectively. Pair measurements
+are not a full accessibility audit or a substitute for testing with applicants.
+
+### Application and hiring
 
 1. **HRMS** (localhost:3001), as an admin or Talent Acquisition user: **Job postings, New job posting**, add a screening question, **Publish**.
 2. **Job Board** (localhost:3000): the job appears on the homepage and under Jobs. **Create account**, open the job, **Apply** with a PDF résumé.

@@ -30,7 +30,7 @@ export default function AboutView() {
             </p>
             <Link className="btn btn-primary btn-lg" href="/jobs">See open roles <ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
-          <Image className="about-photo" src="https://picsum.photos/seed/bluetech-team-office/900/1100" alt="" width={900} height={1100} priority unoptimized />
+          <Image className="about-photo" src="/images/careers-team.jpg" alt="People sharing ideas around a table" width={1100} height={733} sizes="(max-width: 760px) 100vw, 550px" priority />
         </div>
       </section>
 
