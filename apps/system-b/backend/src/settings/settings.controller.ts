@@ -71,7 +71,7 @@ export class SettingsController {
     return this.settings.integrationHealth();
   }
 
-  /** Re-queues a failed webhook and attempts it immediately. */
+  /** Re-queues a failed webhook for background delivery through RabbitMQ. */
   @Post('integration/outbox/:id/retry')
   @RequirePermission('manageSettings')
   @HttpCode(200)
