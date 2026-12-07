@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -15,6 +16,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { CreateUserBody, UpdateUserBody, UserQuery } from './users.dto.js';
 import { UsersService } from './users.service.js';
 
+@ApiBearerAuth()
 @Controller('users')
 @RequirePermission('manageUsers')
 export class UsersController {

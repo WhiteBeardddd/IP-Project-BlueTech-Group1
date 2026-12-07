@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, HttpCode } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service.js';
 import { CurrentAccount, Roles } from '../auth/auth.decorators.js';
@@ -16,6 +17,7 @@ import { WebhooksService } from '../webhooks/webhooks.service.js';
 import { AdminService } from './admin.service.js';
 
 /** Portal administration: applicants, homepage content and the integration monitor. */
+@ApiBearerAuth()
 @Controller('admin')
 @Roles('PORTAL_ADMIN')
 export class AdminController {

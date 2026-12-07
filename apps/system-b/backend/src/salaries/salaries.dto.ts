@@ -1,4 +1,4 @@
-import { OmitType, PartialType } from '@nestjs/mapped-types';
+import { OmitType, PartialType } from '@nestjs/swagger';
 import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import type { CreateSalaryDto, UpdateSalaryDto, UUID } from '@bluetech/shared';
 import { PaginationQueryDto } from '../common/pagination.js';

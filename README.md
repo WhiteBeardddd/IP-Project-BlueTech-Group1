@@ -159,6 +159,58 @@ are not a full accessibility audit or a substitute for testing with applicants.
 6. **HRMS, Onboarding**: tick off documents, government IDs and equipment.
 7. **Settings, Integration** (HRMS) and **Portal admin, Integration** (Job Board) show every call and webhook between the two systems.
 
+## API documentation and testing
+
+Start the systems with `pnpm dev`, then open:
+
+| Backend | Interactive Swagger | OpenAPI JSON (also importable into Postman) |
+| --- | --- | --- |
+| BlueTech Job Board, System A | http://localhost:4000/docs | http://localhost:4000/docs-json |
+| CubeTech HRMS, System B | http://localhost:5000/docs | http://localhost:5000/docs-json |
+
+Expand an endpoint to see its method, path, request fields, validation constraints
+and authentication, then use **Try it out** to send a real request. Public jobs,
+health, chat topics and login need no bearer token. For protected routes, call
+that system's `POST /auth/login` and paste its `access_token` into **Authorize**.
+Job Board and HRMS tokens are separate; role permissions still apply.
+
+The HRMS `/integration/v1/*` routes use **integrationKey**:
+`HRMS_INTEGRATION_API_KEY` from your local root `.env`, sent in
+`x-bluetech-api-key`. This is not your Supabase service-role key. The Job Board's
+inbound webhook uses **webhookSignature**: `sha256=<hex HMAC-SHA256>` over the
+exact JSON request bytes with that same integration key. The signature must be
+recalculated if the body changes. The normal HRMS hiring flow sends these signed
+events automatically through the outbox.
+
+For the prepared Postman demo, import both files from `docs/postman/`:
+
+- `BlueTech.postman_collection.json`: 22 example requests, response checks and
+  login scripts that save each system's token into the selected environment.
+- `BlueTech.local.postman_environment.json`: local URLs with blank credentials,
+  tokens, integration key and job/application IDs. Fill these only in your local
+  Postman environment; do not commit or share populated exports.
+
+Run the numbered folders individually. The first folders cover public reads,
+login, current accounts, internal API reads and expected authentication failures.
+The external API folder demonstrates Gemini conversation and Nager.Date holidays.
+The final folder submits an application and updates its stage: select an actual
+resume file, an OPEN job UUID and an applicant account. Replace `answers` with a
+JSON-encoded screening-answer array if the job has required questions. The HRMS
+stage request needs a user with `manageApplicants` permission and the resulting
+application UUID. Re-read **My Job Board applications** after webhook delivery
+to show synchronization. Write requests change demo data and may send email;
+Gemini requests can use API quota. No real credentials or fabricated jobs are bundled.
+
+Swagger generates request schemas from DTOs and validation decorators; some
+responses use shared TypeScript interfaces and therefore have no expanded response
+schema. It documents this project's endpoints, including the Gemini and holiday
+proxies, rather than reproducing every external provider endpoint.
+
+With both backends running, `pnpm check:api-docs` checks generated schemas,
+authentication metadata, Swagger pages, health and missing-credential rejection
+without writing application data. Setup follows the
+[NestJS OpenAPI guide](https://docs.nestjs.com/openapi/introduction).
+
 ## Tests
 
 ### Careers assistant

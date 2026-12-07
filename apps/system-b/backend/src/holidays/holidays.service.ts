@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   BadRequestException,
   Controller,
@@ -76,6 +77,7 @@ export class HolidaysService {
   }
 }
 
+@ApiBearerAuth()
 @Controller('holidays')
 export class HolidaysController {
   constructor(private readonly holidays: HolidaysService) {}

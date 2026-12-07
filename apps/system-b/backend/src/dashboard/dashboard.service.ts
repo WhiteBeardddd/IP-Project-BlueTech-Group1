@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import {
   PIPELINE_STAGES,
@@ -184,6 +185,7 @@ export class DashboardService {
   }
 }
 
+@ApiBearerAuth()
 @Controller('dashboard')
 @RequirePermission('viewDashboard')
 export class DashboardController {

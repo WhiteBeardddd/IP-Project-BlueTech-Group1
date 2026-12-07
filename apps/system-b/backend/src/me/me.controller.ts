@@ -1,5 +1,6 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { OmitType } from '@nestjs/mapped-types';
+import { OmitType } from '@nestjs/swagger';
 import { AttendanceQueryDto } from '../attendance/attendance.dto.js';
 import { AttendanceService } from '../attendance/attendance.service.js';
 import { CurrentUser, RequirePermission } from '../auth/auth.decorators.js';
@@ -16,6 +17,7 @@ class MyPayslipQuery extends OmitType(PayrollQueryDto, ['employee_id'] as const)
  * Employee self-service. Every query is pinned to the caller's own employee
  * record (linked by email), so no role can read someone else's data here.
  */
+@ApiBearerAuth()
 @Controller('me')
 @RequirePermission('selfService')
 export class MeController {

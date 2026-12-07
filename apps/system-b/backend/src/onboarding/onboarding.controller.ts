@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -15,6 +16,7 @@ import { EmployeesService } from '../employees/employees.service.js';
 import { CreateOnboardingTaskBody, UpdateOnboardingTaskBody } from './onboarding.dto.js';
 import { OnboardingService } from './onboarding.service.js';
 
+@ApiBearerAuth()
 @Controller('onboarding')
 @RequirePermission('manageOnboarding')
 export class OnboardingController {
