@@ -390,6 +390,9 @@ a.metric:hover { border-color: var(--accent); }
 .chat-speaker { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10px; font-weight: 650; }
 .chat-message-user .chat-speaker { color: var(--accent); }
 .chat-message p { white-space: pre-wrap; font-size: 13px; line-height: 1.65; }
+.chat-typing-cursor { display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.12em; background: var(--accent); animation: chat-cursor 1s steps(2, start) infinite; }
+.chat-show-reply { margin-top: 9px; padding: 3px 0; border: 0; background: transparent; color: var(--accent); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@keyframes chat-cursor { to { visibility: hidden; } }
 .chat-sources { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
 .chat-sources a { padding: 4px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--accent); font-size: 11px; }
 .chat-sources a:hover { border-color: var(--accent); }

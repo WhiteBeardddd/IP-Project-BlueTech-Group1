@@ -164,6 +164,12 @@ are not a full accessibility audit or a substitute for testing with applicants.
 ### Careers assistant
 
 The **Ask BlueTech** button on the public Job Board opens the careers assistant.
+Replies reveal their text gradually with a typing cursor after the backend reply
+arrives. **Show full reply** skips the animation; reduced-motion preferences skip
+it automatically. Closing or resetting chat cancels the animation, and source
+links and follow-up buttons appear after it finishes. This is a presentation
+animation, not token streaming from Gemini; conversation history retains the full
+reply. Screen readers receive the complete text rather than character updates.
 Add `GEMINI_API_KEY` to the shared root `.env`; `GEMINI_MODEL` defaults to
 `gemini-3.5-flash-lite`. Restart the backend after changing env values. The key
 is sent to Google in a backend request header and is never exposed to the browser.
