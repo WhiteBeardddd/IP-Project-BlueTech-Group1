@@ -143,7 +143,7 @@ export default function CareersAssistant() {
                 {!(typing && message.id === messages.at(-1)?.id) && !!message.result?.sources.length && <nav className="chat-sources" aria-label="Related pages">{message.result.sources.map(source => (
                   <Link key={source.id} href={source.href} onClick={close}>{source.title}<span aria-hidden="true"> ↗</span></Link>
                 ))}</nav>}
-                {message.result?.mode === "guide" && <span className="chat-guide-label">Quick help · conversational AI is unavailable</span>}
+                {message.result?.mode === "guide" && <span className="chat-guide-label">Quick help</span>}
               </article>
             ))}
             {pending && <div className="chat-thinking" role="status"><span aria-hidden="true"><i /><i /><i /></span>Thinking about your question…</div>}
