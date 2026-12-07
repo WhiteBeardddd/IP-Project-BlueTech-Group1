@@ -45,13 +45,14 @@ export default function JobDetailView({ id }: { id: string }) {
   const next = `/jobs/${j.id}`;
 
   return (
-    <main className="page container">
+    <main className="page container public-job-detail">
       <Link className="back-link" href="/jobs"><ArrowLeft size={16} aria-hidden="true" /> All roles</Link>
       {j.stale && <StaleNotice what="This posting" />}
 
       <div className="detail-grid">
         <article className="detail-main">
           <header className="detail-head">
+            <div className="job-company"><span className="job-company-mark" aria-hidden="true">B</span><span>BlueTech<span className="job-company-team">{j.department}</span></span></div>
             <h1>{j.title}</h1>
             <div className="job-meta lg">
               <span><Buildings size={17} aria-hidden="true" />{j.department}</span>
@@ -82,9 +83,13 @@ export default function JobDetailView({ id }: { id: string }) {
 
         <aside className="detail-side">
           <div className="side-card">
+            <h2 className="role-overview-heading">Role overview</h2>
+            {!pay && <p className="side-note">Salary details are not listed for this role.</p>}
             {pay && <p className="side-pay">{pay}<small> per month</small></p>}
             <dl className="side-facts">
               <div><dt><UsersThree size={16} aria-hidden="true" />Openings</dt><dd>{j.openings}</dd></div>
+              <div><dt><MapPin size={16} aria-hidden="true" />Work setup</dt><dd>{j.work_setup}</dd></div>
+              <div><dt><Clock size={16} aria-hidden="true" />Type</dt><dd>{j.employment_type}</dd></div>
               <div><dt><CalendarBlank size={16} aria-hidden="true" />Posted</dt><dd>{j.published_at ? timeAgo(j.published_at) : "-"}</dd></div>
               {j.closes_at && <div><dt><CalendarBlank size={16} aria-hidden="true" />Apply by</dt><dd>{formatDate(j.closes_at)}</dd></div>}
             </dl>
