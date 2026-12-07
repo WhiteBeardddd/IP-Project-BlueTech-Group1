@@ -19,6 +19,7 @@ import {
 } from '@bluetech/shared';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { ApplicantViewService } from './applicant-view.js';
+import { WebhookQueueService } from './webhook-queue.service.js';
 
 const CLAIM_LEASE_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -39,8 +40,8 @@ class DeliveryError extends Error {
  *
  * transition_application() inserts an outbox row in the same transaction as the
  * stage change, so no update is lost even if this process or the Job Board is
- * down. The caller `kick()`s an immediate attempt; a periodic sweep retries
- * failures with exponential backoff. Each request is HMAC-signed with the shared
+ * down. Sweeps publish due IDs to RabbitMQ; its consumer delivers them in the
+ * background. The outbox retains exponential retry timing. Each request is HMAC-signed with the shared
  * integration key and carries the outbox id, so the Job Board applies it once.
  */
 @Injectable()
@@ -56,6 +57,7 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
     private readonly supabase: SupabaseService,
     private readonly views: ApplicantViewService,
     private readonly config: ConfigService,
+    private readonly queue: WebhookQueueService,
   ) {}
 
   private get db() {
@@ -63,11 +65,13 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
   }
 
   onApplicationBootstrap() {
+    this.queue.start(id => this.deliver(id));
     const interval = Number(this.config.get('WEBHOOK_SWEEP_INTERVAL_MS') ?? DEFAULT_SWEEP_INTERVAL_MS);
     if (interval > 0) {
       this.timer = setInterval(() => void this.sweep(), interval);
       this.timer.unref();
     }
+    this.kick();
   }
 
   onModuleDestroy() {
@@ -79,7 +83,7 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
     void this.sweep();
   }
 
-  /** Delivers every due row. Returns how many were attempted. */
+  /** Publishes due IDs to RabbitMQ. Returns how many the broker confirmed. */
   async sweep(): Promise<number> {
     if (this.sweeping) {
       this.rerun = true;
@@ -109,9 +113,13 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
           this.logger.log('Outbox sweep recovered');
           this.lastSweepError = null;
         }
-        // In order: the Job Board should see stage changes in the order they happened.
+        // The queue's single active consumer processes one task at a time.
         for (const { id } of data) {
-          await this.deliver(id);
+          try { await this.queue.publish(id); }
+          catch {
+            // Leave the row due; a later sweep retries after the broker reconnects.
+            return attempted;
+          }
           attempted++;
         }
       } while (this.rerun);
@@ -131,13 +139,13 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
       .select('id')
       .maybeSingle();
     if (error || !data) throw new NotFoundException('No undelivered outbox entry with that id');
-    await this.deliver(id);
+    this.kick();
     const row = await this.db.from('outbox').select('*').eq('id', id).single();
     if (row.error) throw new NotFoundException('Outbox entry not found');
     return row.data;
   }
 
-  /** One attempt. Never throws: the outcome is recorded on the row. */
+  /** One worker attempt. HTTP failures are recorded; database failures reject the task. */
   private async deliver(id: string): Promise<void> {
     const entry = await this.claim(id);
     if (!entry) return;
@@ -145,7 +153,7 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
     const attempts = entry.attempts + 1;
     try {
       await this.post(await this.buildEvent(entry, attempts));
-      await this.db
+      const saved = await this.db
         .from('outbox')
         .update({
           status: 'SENT',
@@ -155,12 +163,13 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
           last_error: null,
         })
         .eq('id', id);
+      if (saved.error) throw saved.error;
       this.logger.log(`Webhook ${entry.event_type} ${id} delivered (attempt ${attempts})`);
     } catch (err) {
       const error = err instanceof DeliveryError ? err : new DeliveryError(String(err), true);
       const retry = error.retryable && attempts < WEBHOOK_RETRY.maxAttempts;
       const next = retry ? new Date(Date.now() + backoffMs(attempts)).toISOString() : null;
-      await this.db
+      const saved = await this.db
         .from('outbox')
         .update({
           status: retry ? 'PENDING' : 'FAILED',
@@ -169,6 +178,7 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
           last_error: error.message.slice(0, 1000),
         })
         .eq('id', id);
+      if (saved.error) throw saved.error;
       this.logger.warn(
         `Webhook ${id} failed (attempt ${attempts}): ${error.message}` +
           (retry ? `; retrying at ${next}` : '; giving up until retried from Settings'),
@@ -188,8 +198,7 @@ export class WebhookDispatcherService implements OnApplicationBootstrap, OnModul
       .select('*')
       .maybeSingle();
     if (error) {
-      this.logger.error(`Could not claim outbox ${id}: ${error.message}`);
-      return null;
+      throw new Error(`Could not claim outbox ${id}: ${error.message}`);
     }
     return data;
   }

@@ -48,7 +48,7 @@ Each backend exposes `GET /health`, which returns `{"status":"ok"}`.
 
 ## Setup
 
-Requires Node.js and pnpm (never npm or yarn).
+Requires Node.js 22 or later, pnpm (never npm or yarn), and Docker Desktop for the local broker.
 
 ```bash
 pnpm install
@@ -95,6 +95,36 @@ pnpm --filter system-a-backend create-admin portal@bluetech.local "a-strong-pass
 The first creates an HRMS Admin, who can add HR Managers, HR Staff and Talent Acquisition users under **Users & roles**. The second creates a Job Board portal admin. Applicants register themselves.
 
 ## Run
+
+Start RabbitMQ before the apps:
+
+```bash
+docker compose up -d --wait rabbitmq
+pnpm dev
+```
+
+The local broker uses port **5673**; its management page is
+http://localhost:15673 (user `bluetech`, password `bluetech-local`). These
+credentials are for the local demo only; Compose binds both ports to localhost.
+Use a private broker URL in `RABBITMQ_URL` when hosting. RabbitMQ data is retained
+in a Docker volume across container restarts.
+
+HRMS stage changes commit to the database outbox first. The dispatcher publishes
+due event IDs to the durable `bluetech.hrms.webhooks` queue, and one active
+consumer delivers the signed webhook in the background. It acknowledges the task
+after recording the delivery result. IDs may be queued again; database claims and
+the Job Board's event inbox prevent duplicate application of a delivered event.
+The broker carries no applicant data or credentials.
+
+If RabbitMQ is down, hiring actions still save successfully, but Job Board
+status updates wait in the outbox until reconnection. HTTP delivery retries and
+admin retry actions still use the outbox; admin retry now queues background work.
+There is no direct-delivery fallback that silently skips the broker.
+
+For the demo: run `docker compose stop rabbitmq`, change an application's stage,
+and observe its pending outbox entry in HRMS Settings. Run
+`docker compose up -d --wait rabbitmq`; the consumer reconnects and the Job Board
+updates. `docker compose logs --tail=50 rabbitmq` shows broker startup details.
 
 | Command | What it starts |
 |---|---|
