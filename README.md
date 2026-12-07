@@ -177,8 +177,21 @@ Suggested demo questions and expected behavior:
 | "Unsa man kung walay email nga niabot?" | Answer naturally in Cebuano; point to the tracker and notifications and explain that demo email can be unconfigured. |
 | "Can you check my resume or payroll?" | Explain that the assistant cannot read private records; do not ask for documents or credentials. |
 
+Gemini generates its own conversational wording; greetings, test messages and
+thanks do not require matching FAQ entries. Company and job facts still need
+approved or published context. English shorthand is treated as English rather
+than inferring a language from the fictional company's Cebu location.
+
 Without a key, during an outage, or after blocked/invalid model output, the chat
-clearly switches to quick help topics. There are no automatic Gemini retries.
+uses basic built-in replies labelled **Quick help**. It can greet users, acknowledge
+thanks, explain job browsing, applying, resume formats and application tracking;
+simple resume-size follow-ups use recent conversation context. Explicit help-topic
+clicks still return that topic's approved text. Unrecognized questions get a
+friendly invitation to ask about the portal rather than a generic outage message.
+This fallback uses a small set of intent checks, not a second generative model or
+live job search; it cannot answer arbitrary questions or inspect private records.
+There are no automatic Gemini retries. Provider failures remain in the integration
+log so the friendlier wording does not hide the operational failure from admins.
 The public endpoint permits 12 messages per client IP per minute and at most
 200 Gemini requests per backend process per 24-hour window. These in-memory
 limits reset on restart and are intended for the local demo; multi-instance

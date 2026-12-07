@@ -124,6 +124,41 @@ describe('conversational careers assistant', () => {
     expect(portal.jobs).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['hello test', 'Hello!', undefined],
+    ['thanks!', 'You’re welcome!', undefined],
+    ['are u able to find me jobs?', 'Yes, I can help you explore the job board!', 'jobs'],
+    ['how do I apply?', 'Create an applicant account', 'apply'],
+    ['can I upload a Word resume?', 'PDF, DOC or DOCX', 'resume'],
+    ['what is my application status?', 'I can’t see your personal application', 'track'],
+  ])('answers basic messages without Gemini: %s', async (message, expected, source) => {
+    const { service } = setup({});
+    const result = await service.reply({ message }, 'basic');
+    expect(result.mode).toBe('guide');
+    expect(result.reply).toContain(expected);
+    expect(result.reply).not.toContain('unavailable');
+    expect(result.sources.map(item => item.id)).toEqual(source ? [source] : []);
+  });
+
+  it('answers the job-search question usefully during a Gemini 503 outage', async () => {
+    const { service } = setup();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
+    const result = await service.reply({ message: 'are u able to find me jobs?' }, 'outage');
+    expect(result.reply).toContain('What kind of role are you looking for?');
+    expect(result.sources[0].href).toBe('/jobs');
+    expect(result.mode).toBe('guide');
+  });
+
+  it('keeps a basic resume-size follow-up useful during an outage', async () => {
+    const { service } = setup({});
+    const result = await service.reply({ message: 'And how big?', history: [
+      { role: 'user', text: 'Can I upload a PDF?' },
+      { role: 'assistant', text: 'PDF resumes are accepted.' },
+    ] }, 'follow-up');
+    expect(result.reply).toContain('5 MB');
+    expect(result.sources[0].id).toBe('resume');
+  });
+
   it('falls back on timeouts, blocked content and incomplete generation', async () => {
     const { service } = setup();
     const fetcher = vi.fn().mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
