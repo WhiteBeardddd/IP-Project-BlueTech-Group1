@@ -137,6 +137,38 @@ After editing `packages/shared`, run `pnpm build:shared` if apps are already run
 
 ## Try the whole flow
 
+### Verified happy path on the current demo database
+
+This path was exercised against both real backend APIs and Supabase with
+temporary records, not mocked responses:
+
+| Step | System | Verified result |
+| --- | --- | --- |
+| Publish a job with a screening question | CubeTech HRMS (B) | Matching job details and required question appear on BlueTech (A). |
+| Register, sign in and apply with a PDF | BlueTech (A) | HRMS receives matching applicant fields/answers; HR can download the private resume. Duplicate applications return 409. |
+| Schedule an initial interview | CubeTech (B) | RabbitMQ delivers the signed webhook; BlueTech shows the status, schedule and notification. |
+| Extend an offer | CubeTech (B) | BlueTech shows matching basic salary, allowance and start date. Hiring before acceptance returns 409. |
+| Accept the offer | BlueTech (A) | CubeTech receives the accepted offer state. |
+| Hire with employment status **Active** | CubeTech (B) | Employee and salary records, all 12 onboarding tasks and an employee login are created; BlueTech reaches Hired. |
+| Sign in as the employee and change the temporary password | CubeTech (B) | Employee views their own profile/checklist and sees an HR checklist update. |
+| Add sample attendance and payroll records | CubeTech (B) | Employee sees their own attendance and matching payslip. No payment is sent. |
+| Verify access separation | Both | Employee cannot list HR employee records (403); a BlueTech token is rejected by CubeTech (401). |
+
+**Current database compatibility issue:** its legacy employment-status constraint
+rejects `Probationary`, which the Hire form selects by default. For the working
+demo path, explicitly select **Active** in that form. The default Probationary
+path will remain broken until a project administrator runs
+`packages/shared/sql/203_employment_status.sql` in the Supabase SQL editor. That
+existing migration widens the allowed statuses without changing employee rows.
+The available local Supabase management login cannot access this configured
+project, so the migration has not been applied during this verification.
+
+All interview/offer/acceptance/hire events reached the Job Board inbox through
+RabbitMQ. Test accounts, job, application, PDF, employee, salary, onboarding,
+attendance, payroll and webhook records were removed afterward; integration
+request audit logs remain. Email was unconfigured, so no messages were sent.
+The test used the returned temporary password without displaying or saving it.
+
 ### Public job board
 
 The public homepage and `/jobs` use keyword search, department browsing, work
@@ -185,7 +217,7 @@ are not a full accessibility audit or a substitute for testing with applicants.
 2. **Job Board** (localhost:3000): the job appears on the homepage and under Jobs. **Create account**, open the job, **Apply** with a PDF résumé.
 3. **HRMS, Applicants**: the application is in **Applied**. Open it, move it to **Initial Interview** with a date. The Job Board shows the new status, a notification and an email (or a log line) within seconds.
 4. **Extend offer** in the HRMS. On the Job Board the applicant **accepts** it.
-5. As an HR Manager or admin, **Hire**. This creates the employee, salary, onboarding checklist and an HRMS login, and emails the new hire. They must set their own password at first sign-in.
+5. As an HR Manager or admin, **Hire**. Select **Active** on the current demo database, or apply migration 203 before using **Probationary**. This creates the employee, salary, onboarding checklist and an HRMS login. Email is sent only when configured; otherwise HR receives a temporary password to hand over. The new hire must set their own password at first sign-in.
 6. **HRMS, Onboarding**: tick off documents, government IDs and equipment.
 7. **Settings, Integration** (HRMS) and **Portal admin, Integration** (Job Board) show every call and webhook between the two systems.
 
