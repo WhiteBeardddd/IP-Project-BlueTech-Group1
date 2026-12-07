@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   DEFAULT_EMPLOYMENT_STATUS,
   type ApproveCandidateResponse,
+  type CandidateStatusResponse,
   type Candidate,
   type Paginated,
   type RecommendCandidateResponse,
@@ -84,6 +85,26 @@ export class CandidatesService {
       );
     }
     return toPaginated(await q, range);
+  }
+
+  async statusByReference(referenceCode: string): Promise<CandidateStatusResponse> {
+    const row = unwrap(
+      await this.db
+        .from('candidates')
+        .select('id, source_reference_code, status, reviewed_at, employee_id')
+        .eq('source_reference_code', referenceCode)
+        .order('recommended_at', { ascending: false })
+        .limit(1)
+        .single(),
+      NOT_FOUND,
+    );
+    return {
+      candidate_id: row.id,
+      reference_code: row.source_reference_code,
+      status: row.status,
+      reviewed_at: row.reviewed_at,
+      employee_id: row.employee_id,
+    };
   }
 
   async findOne(id: string): Promise<Candidate> {

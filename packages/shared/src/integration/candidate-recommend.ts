@@ -63,3 +63,19 @@ export const RECOMMEND_RETRY = {
   maxAttempts: 5,
   baseDelayMs: 2_000,
 } as const;
+
+/**
+ * System A -> System B status lookup: `GET /candidates/status/:referenceCode`
+ * with the same `x-bluetech-api-key` header. 404 if the reference code was
+ * never handed off.
+ */
+export const CANDIDATE_STATUS_PATH = '/candidates/status/:referenceCode';
+
+export interface CandidateStatusResponse {
+  candidate_id: UUID;
+  reference_code: string;
+  status: CandidateReviewStatus;
+  reviewed_at: ISODateTime | null;
+  /** employees.id, set once HR approves. */
+  employee_id: UUID | null;
+}

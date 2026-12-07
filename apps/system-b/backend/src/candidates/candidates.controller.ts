@@ -34,6 +34,14 @@ export class CandidatesController {
     return this.candidates.recommend(body);
   }
 
+  /** Called by System A to check HR's decision on a handed-off applicant. */
+  @Get('status/:referenceCode')
+  @Public()
+  @UseGuards(IntegrationApiKeyGuard)
+  status(@Param('referenceCode') referenceCode: string) {
+    return this.candidates.statusByReference(referenceCode);
+  }
+
   @Get()
   findAll(@Query() query: CandidateQueryDto) {
     return this.candidates.findAll(query);

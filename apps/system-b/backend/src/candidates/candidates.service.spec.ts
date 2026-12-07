@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service.js';
 import { CandidatesService } from './candidates.service.js';
 import type { RecommendCandidateBody } from './candidates.dto.js';
@@ -19,7 +19,7 @@ function fakeSupabase(responses: Response[]) {
       calls.push(call);
       const builder: Record<string, unknown> = {};
       const chain = () => builder;
-      for (const m of ['select', 'single', 'maybeSingle', 'order', 'range']) builder[m] = chain;
+      for (const m of ['select', 'single', 'maybeSingle', 'order', 'range', 'limit']) builder[m] = chain;
       for (const op of ['insert', 'update', 'upsert', 'delete']) {
         builder[op] = (payload?: unknown) => {
           call.op = op;
@@ -164,5 +164,37 @@ describe('CandidatesService.recommend', () => {
       ok({ id: 'cand-9', status: 'Pending Review' }),
     ]);
     await expect(service.recommend(payload)).resolves.toMatchObject({ duplicate: true });
+  });
+});
+
+describe('CandidatesService.statusByReference', () => {
+  it('returns the HR decision for a reference code', async () => {
+    const { service, calls } = fakeSupabase([
+      ok({
+        id: 'cand-9',
+        source_reference_code: 'APP-2026-0001',
+        status: 'Approved',
+        reviewed_at: '2026-12-07T10:00:00Z',
+        employee_id: 'emp-uuid',
+      }),
+    ]);
+    await expect(service.statusByReference('APP-2026-0001')).resolves.toEqual({
+      candidate_id: 'cand-9',
+      reference_code: 'APP-2026-0001',
+      status: 'Approved',
+      reviewed_at: '2026-12-07T10:00:00Z',
+      employee_id: 'emp-uuid',
+    });
+    expect(calls[0]).toMatchObject({
+      table: 'candidates',
+      filters: [['source_reference_code', 'APP-2026-0001']],
+    });
+  });
+
+  it('returns 404 for an unknown reference code', async () => {
+    const { service } = fakeSupabase([
+      { data: null, error: { code: 'PGRST116', message: 'no rows' } },
+    ]);
+    await expect(service.statusByReference('APP-NOPE')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
