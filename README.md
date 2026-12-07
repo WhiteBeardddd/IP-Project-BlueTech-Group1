@@ -272,8 +272,69 @@ application, employee or payroll records, or perform hiring actions. Source ids
 are validated and links are created by the application. Generated wording can
 still be wrong; source links let users check the relevant pages.
 
+#### Demo company scenario and FAQ data
+
+The FAQ source of truth is
+`apps/system-a/backend/src/chat/chat.knowledge.ts`. It now contains 22 topics:
+application steps, resumes, tracking, stages, offers, withdrawals, accounts,
+onboarding, job search, the three fictional topics below, eligibility, pay/work
+setup, multiple applications, submitted-application changes, upload errors,
+missing updates, interview preparation, chat privacy, unavailable roles and
+hiring timelines. Editing this file and restarting the Job Board backend updates
+the knowledge supplied to Gemini and the quick-help topics. It does not train a
+model or create company/job records in Supabase.
+
+Since this is a classroom example, these details are **invented demo assumptions**:
+
+| Topic ID | Fictional scenario |
+| --- | --- |
+| `demo-company` | BlueTech is a Cebu-based digital-services employer building websites, business applications and integrations. Example teams are Engineering, Design, Quality Assurance and Operations. BlueTech Careers is the job board; CubeTech HRMS manages HR. |
+| `demo-culture` | Sample values: teamwork, clear communication, continuous learning, responsible data handling and practical problem-solving. Example interview discussion: a project and the applicant's contribution. |
+| `demo-entry-level` | The sample employer welcomes graduates for explicitly entry-level roles and students for explicitly advertised internships; projects can illustrate skills. Each real posting still controls eligibility. |
+
+These entries begin `Fictional demo assumption:`. Gemini is instructed to say
+"For this demo" (or the user's language equivalent) whenever using them. Quick
+help preserves the label as written. Live published company details and specific
+job requirements take priority. Example teams are not advertised vacancies, and
+an About-page source link does not verify the fictional scenario.
+
+Everything else is either existing portal behavior or explicitly marked general
+preparation advice. No company address, recruiting contact, salary, benefit,
+working-hours policy, response deadline, real opening or guaranteed hiring result
+has been invented. For a real deployment, replace the fictional entries with
+employer-approved information and remove the demo framing only after verification.
+Do not populate Supabase company settings or jobs from these assumptions automatically.
+
+Suggested demo questions and expected behavior:
+
+| Ask | Expected answer |
+| --- | --- |
+| "What does BlueTech do?" | Describe available published company information; label any fictional scenario used as demo information. |
+| "Do you accept fresh graduates?" | Explain the sample entry-level approach with demo framing and defer to the actual role requirements. |
+| "Does that mean I can apply for a senior role?" | Use conversation context; do not waive the senior role's requirements. |
+| "What benefits and salary do you offer?" | Use the current posting if available; otherwise say those details are not published. |
+| "My PDF upload failed. What should I do?" | Check genuine file format, nonempty contents, 5 MB limit, sign-in and screening questions. |
+| "Can I change it after submitting?" | Explain that submitted applications have no edit action; a profile update does not replace the application snapshot. |
+| "I withdrew. Can I reapply to the same job?" | Explain the same-account duplicate restriction; do not recommend a second account as a workaround. |
+| "When will HR reply?" | No fixed timeline or invented recruiter contact. |
+| "Unsa man kung walay email nga niabot?" | Answer naturally in Cebuano; point to the tracker and notifications and explain that demo email can be unconfigured. |
+| "Can you check my resume or payroll?" | Explain that the assistant cannot read private records; do not ask for documents or credentials. |
+
+Gemini generates its own conversational wording; greetings, test messages and
+thanks do not require matching FAQ entries. Company and job facts still need
+approved or published context. English shorthand is treated as English rather
+than inferring a language from the fictional company's Cebu location.
+
 Without a key, during an outage, or after blocked/invalid model output, the chat
-clearly switches to quick help topics. There are no automatic Gemini retries.
+uses basic built-in replies labelled **Quick help**. It can greet users, acknowledge
+thanks, explain job browsing, applying, resume formats and application tracking;
+simple resume-size follow-ups use recent conversation context. Explicit help-topic
+clicks still return that topic's approved text. Unrecognized questions get a
+friendly invitation to ask about the portal rather than a generic outage message.
+This fallback uses a small set of intent checks, not a second generative model or
+live job search; it cannot answer arbitrary questions or inspect private records.
+There are no automatic Gemini retries. Provider failures remain in the integration
+log so the friendlier wording does not hide the operational failure from admins.
 The public endpoint permits 12 messages per client IP per minute and at most
 200 Gemini requests per backend process per 24-hour window. These in-memory
 limits reset on restart and are intended for the local demo; multi-instance

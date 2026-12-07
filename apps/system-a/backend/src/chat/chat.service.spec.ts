@@ -58,6 +58,32 @@ describe('conversational careers assistant', () => {
     await expect(service.reply({ message: 'How do I do that?' }, 'client')).resolves.toMatchObject({ mode: 'gemini', sources: [] });
   });
 
+  it('passes demo assumptions with explicit labelling and live-posting precedence rules', async () => {
+    const { service, portal } = setup();
+    portal.job.mockResolvedValue({ title: 'Senior Developer', requirements: ['Five years of experience'], stale: false });
+    const fetcher = vi.fn().mockResolvedValue(generated({ reply: 'For this demo, BlueTech is an example digital-services employer.', sourceIds: ['demo-company'], suggestions: [] }));
+    vi.stubGlobal('fetch', fetcher);
+    const result = await service.reply({ message: 'Tell me about the demo company.', page: '/jobs/12345678-1234-1234-1234-123456789abc' }, 'demo');
+    expect(result.sources).toEqual([{ id: 'demo-company', title: 'BlueTech: fictional demo company', href: '/about' }]);
+    const prompt = JSON.parse(fetcher.mock.calls[0][1].body).systemInstruction.parts[0].text;
+    expect(prompt).toContain('clearly say "For this demo"');
+    expect(prompt).toContain('Live published company/job details take priority');
+    expect(prompt).toContain('Fictional demo assumption:');
+    expect(prompt).toContain('Five years of experience');
+    expect(prompt).toContain('does not offer an edit or resume-replacement action');
+  });
+
+  it('keeps fictional labels and troubleshooting guidance available without Gemini', async () => {
+    const { service } = setup({});
+    const demo = await service.reply({ message: 'Who is BlueTech?', topicId: 'demo-company' }, 'demo-guide');
+    expect(demo.mode).toBe('guide');
+    expect(demo.reply).toMatch(/^Fictional demo assumption:/);
+    const help = await service.reply({ message: 'My upload failed', topicId: 'upload-help' }, 'upload-guide');
+    expect(help.reply).toContain('check My applications before trying again');
+    const timing = await service.reply({ message: 'Will I hear back in two days?', topicId: 'hiring-time' }, 'timing-guide');
+    expect(timing.reply).toContain('No response deadline or fixed hiring timeline');
+  });
+
   it('adds only the currently viewed public job, never an arbitrary path', async () => {
     const { service, portal } = setup();
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(generated({ reply: 'This role lists TypeScript.', sourceIds: ['current-job'], suggestions: [] }))));
@@ -96,6 +122,41 @@ describe('conversational careers assistant', () => {
     await expect(service.reply({ message: 'Track my application', topicId: 'track' }, 'client')).resolves.toMatchObject({ mode: 'guide', sources: [{ id: 'track' }] });
     expect(fetcher).not.toHaveBeenCalled();
     expect(portal.jobs).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['hello test', 'Hello!', undefined],
+    ['thanks!', 'You’re welcome!', undefined],
+    ['are u able to find me jobs?', 'Yes, I can help you explore the job board!', 'jobs'],
+    ['how do I apply?', 'Create an applicant account', 'apply'],
+    ['can I upload a Word resume?', 'PDF, DOC or DOCX', 'resume'],
+    ['what is my application status?', 'I can’t see your personal application', 'track'],
+  ])('answers basic messages without Gemini: %s', async (message, expected, source) => {
+    const { service } = setup({});
+    const result = await service.reply({ message }, 'basic');
+    expect(result.mode).toBe('guide');
+    expect(result.reply).toContain(expected);
+    expect(result.reply).not.toContain('unavailable');
+    expect(result.sources.map(item => item.id)).toEqual(source ? [source] : []);
+  });
+
+  it('answers the job-search question usefully during a Gemini 503 outage', async () => {
+    const { service } = setup();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
+    const result = await service.reply({ message: 'are u able to find me jobs?' }, 'outage');
+    expect(result.reply).toContain('What kind of role are you looking for?');
+    expect(result.sources[0].href).toBe('/jobs');
+    expect(result.mode).toBe('guide');
+  });
+
+  it('keeps a basic resume-size follow-up useful during an outage', async () => {
+    const { service } = setup({});
+    const result = await service.reply({ message: 'And how big?', history: [
+      { role: 'user', text: 'Can I upload a PDF?' },
+      { role: 'assistant', text: 'PDF resumes are accepted.' },
+    ] }, 'follow-up');
+    expect(result.reply).toContain('5 MB');
+    expect(result.sources[0].id).toBe('resume');
   });
 
   it('falls back on timeouts, blocked content and incomplete generation', async () => {
