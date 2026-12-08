@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import {
+  APPLICATION_STATUS_LABELS,
   canExtendOffer,
   canHire,
   canMoveTo,
@@ -10,7 +11,13 @@ import {
 } from '@bluetech/shared';
 import { toApplicantView } from '../outbox/applicant-view.js';
 import { backoffMs, signBody } from '../outbox/webhook-dispatcher.service.js';
-import { explainBlockedMove, parseAnswers, referenceCode, validateAnswers } from './applications.service.js';
+import {
+  explainBlockedMove,
+  parseAnswers,
+  referenceCode,
+  toStatusLookup,
+  validateAnswers,
+} from './applications.service.js';
 
 describe('pipeline rules', () => {
   it('moves forward, may skip stages, never backwards', () => {
@@ -153,5 +160,34 @@ describe('applicant view', () => {
     expect(view.timeline).toEqual([{ status: 'APPLIED', label: 'Application received', note: null, at: events[0].created_at }]);
     expect(view).not.toHaveProperty('rating');
     expect(view).not.toHaveProperty('resume_path');
+  });
+});
+
+describe('status lookup', () => {
+  const row = {
+    id: '6f1c2a40-0000-4000-8000-000000000001',
+    reference_code: 'BT-7KQ2MX',
+    status: 'OFFER' as const,
+    offer_status: 'ACCEPTED' as const,
+    employee_id: null,
+    updated_at: '2026-12-08T09:00:00Z',
+  };
+
+  it('returns the stage with its label and no internal fields', () => {
+    expect(toStatusLookup(row)).toEqual({
+      application_id: row.id,
+      reference_code: 'BT-7KQ2MX',
+      status: 'OFFER',
+      status_label: APPLICATION_STATUS_LABELS.OFFER,
+      offer_status: 'ACCEPTED',
+      employee_id: null,
+      updated_at: '2026-12-08T09:00:00Z',
+    });
+  });
+
+  it('carries the employee id once hired', () => {
+    const hired = toStatusLookup({ ...row, status: 'HIRED', employee_id: 'emp-uuid' });
+    expect(hired.status_label).toBe(APPLICATION_STATUS_LABELS.HIRED);
+    expect(hired.employee_id).toBe('emp-uuid');
   });
 });

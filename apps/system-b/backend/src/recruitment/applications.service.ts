@@ -23,6 +23,7 @@ import {
   type ApplicationCard,
   type ApplicationDetail,
   type ApplicationNote,
+  type ApplicationStatusLookup,
   type ApplicationStatus,
   type ApplicationsRow,
   type EmployeeSummary,
@@ -58,6 +59,25 @@ import type {
 import { JobsService, todayIso } from './jobs.service.js';
 
 const NOT_FOUND = 'Application not found';
+const STATUS_LOOKUP_COLUMNS = 'id, reference_code, status, offer_status, employee_id, updated_at';
+
+type StatusLookupRow = Pick<
+  ApplicationsRow,
+  'id' | 'reference_code' | 'status' | 'offer_status' | 'employee_id' | 'updated_at'
+>;
+
+/** Maps an application row to the integration status lookup response. */
+export function toStatusLookup(row: StatusLookupRow): ApplicationStatusLookup {
+  return {
+    application_id: row.id,
+    reference_code: row.reference_code,
+    status: row.status,
+    status_label: APPLICATION_STATUS_LABELS[row.status],
+    offer_status: row.offer_status,
+    employee_id: row.employee_id,
+    updated_at: row.updated_at,
+  };
+}
 /** Crockford-style alphabet: no 0/O or 1/I/L to misread. */
 const REF_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 const CARD_COLUMNS =
@@ -98,6 +118,19 @@ export class ApplicationsService {
 
   private get db() {
     return this.supabase.db;
+  }
+
+  /** Integration: where an application stands, by its BT- reference code. */
+  async statusByReference(referenceCode: string): Promise<ApplicationStatusLookup> {
+    const row = unwrap(
+      await this.db
+        .from('applications')
+        .select(STATUS_LOOKUP_COLUMNS)
+        .eq('reference_code', referenceCode.trim().toUpperCase())
+        .maybeSingle(),
+      NOT_FOUND,
+    );
+    return toStatusLookup(row);
   }
 
   // ======================= HR side =======================
