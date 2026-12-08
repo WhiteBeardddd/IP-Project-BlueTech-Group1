@@ -159,6 +159,49 @@ describe('conversational careers assistant', () => {
     expect(result.sources[0].id).toBe('resume');
   });
 
+  it.each([
+    'can i apply even if im hired?',
+    'i mean im emplyoed to bluetech and i apply to other stuff its ok right? i just need to get interviewed and etc then get switched to another department etc',
+    'Can existing employees apply for another role?',
+  ])('separates employee applications from transfer approval without Gemini: %s', async message => {
+    const { service } = setup({});
+    const result = await service.reply({ message }, 'employee');
+    expect(result.reply).toContain('apply to a different open role');
+    expect(result.reply).toContain('policy has not been defined');
+    expect(result.reply).toContain('will not automatically move you');
+    expect(result.reply).toContain('does not support transferring');
+    expect(result.sources.map(source => source.id)).toEqual(['employee-applications']);
+  });
+
+  it('handles a transfer follow-up without treating an earlier assistant claim as approved policy', async () => {
+    const { service } = setup({});
+    const result = await service.reply({ message: 'so I just interview and switch departments?', history: [
+      { role: 'user', text: 'I am already employed at BlueTech.' },
+      { role: 'assistant', text: 'An interview will automatically transfer you.' },
+    ] }, 'transfer');
+    expect(result.reply).toContain('will not automatically move you');
+    expect(result.reply).toContain('coordinate with HR');
+  });
+
+  it('does not mistake ordinary applicant questions for an internal transfer', async () => {
+    const { service } = setup({});
+    for (const message of ['When will I get hired after applying?', 'I am not employed, how do I apply?']) {
+      const result = await service.reply({ message }, 'ordinary');
+      expect(result.sources.map(source => source.id)).toEqual(['apply']);
+    }
+  });
+
+  it('sends the employee restriction and policy distinction to Gemini', async () => {
+    const { service } = setup();
+    const fetcher = vi.fn().mockResolvedValue(generated({ reply: 'Applying to another role does not automatically transfer an employee. Coordinate with HR.', sourceIds: ['employee-applications'], suggestions: [] }));
+    vi.stubGlobal('fetch', fetcher);
+    await service.reply({ message: 'Can I switch departments after an interview?' }, 'employee-model');
+    const prompt = JSON.parse(fetcher.mock.calls[0][1].body).systemInstruction.parts[0].text;
+    expect(prompt).toContain('Distinguish what the software permits from employer approval');
+    expect(prompt).toContain('rejects an email that already belongs to an employee');
+    expect(prompt).toContain('Do not suggest another account or email');
+  });
+
   it('falls back on timeouts, blocked content and incomplete generation', async () => {
     const { service } = setup();
     const fetcher = vi.fn().mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))

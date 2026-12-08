@@ -35,7 +35,11 @@ export const CHAT_KNOWLEDGE: ChatKnowledge[] = [
   },
   {
     id: 'hired', title: 'After you are hired', href: '/applications',
-    text: 'HR completes hiring after an accepted offer. The HRMS creates an employee record, initial salary and onboarding checklist, and creates an employee login if needed. New employee logins require a password change on first sign-in. Login email delivery depends on email configuration; HR handles delivery when email is unavailable. Ask HR about onboarding documents and employee login access, not the applicant portal.',
+    text: 'HR completes hiring after an accepted offer. The HRMS creates an employee record, initial salary and onboarding checklist, and creates an employee login if needed. New employee logins require a password change on first sign-in. Login email delivery depends on email configuration; HR handles delivery when email is unavailable. A hired application itself cannot reopen, but an existing employee can technically use their applicant account to apply to a different published job. This is not confirmation of company transfer policy: the current hiring flow does not transfer an existing employee between departments. Ask HR about internal opportunities, onboarding documents and employee login access.',
+  },
+  {
+    id: 'employee-applications', title: 'Applying while already employed', href: '/jobs',
+    text: 'The portal allows an existing employee to use their applicant account to apply to a different published job. This is a technical capability, not approval under BlueTech company policy. No employee-transfer or internal-mobility policy has been defined in the demo. An interview, accepted offer or new application does not automatically switch an existing employee to another department. The current HRMS hire action creates a new employee record and rejects an email that already belongs to an employee; it does not perform an internal transfer. Coordinate with HR about an internal move before proceeding. Do not promise eligibility, an interview, approval, a transfer process, department reassignment or new onboarding for an existing employee. Do not suggest another account or email to bypass this restriction. Distinguish applying to another role from reopening an application already marked Hired.',
   },
   {
     id: 'jobs', title: 'Find an open role', href: '/jobs',
