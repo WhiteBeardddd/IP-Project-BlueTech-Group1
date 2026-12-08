@@ -70,7 +70,9 @@ describe('PermissionGuard', () => {
     );
 
   it.each([
-    ['HR_MANAGER', 'reviewCandidates'],
+    ['HR_MANAGER', 'hireApplicants'],
+    ['TALENT_ACQUISITION', 'manageApplicants'],
+    ['TALENT_ACQUISITION', 'manageJobs'],
     ['HR_STAFF', 'editHrRecords'],
     ['HRMS_ADMIN', 'manageUsers'],
     ['EMPLOYEE', 'selfService'],
@@ -80,7 +82,9 @@ describe('PermissionGuard', () => {
   });
 
   it.each([
-    ['HR_STAFF', 'reviewCandidates'],
+    ['HR_STAFF', 'manageApplicants'],
+    ['TALENT_ACQUISITION', 'hireApplicants'],
+    ['TALENT_ACQUISITION', 'viewHrRecords'],
     ['HR_STAFF', 'deleteHrRecords'],
     ['HR_MANAGER', 'manageUsers'],
     ['EMPLOYEE', 'viewHrRecords'],

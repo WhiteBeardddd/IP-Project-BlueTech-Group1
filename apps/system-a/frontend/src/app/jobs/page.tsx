@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import JobBoard from "../components/job-board";
+import { JobListSkeleton } from "../components/ui";
+import JobsView from "./jobs-view";
 
 export const metadata: Metadata = {
-  title: "Open Positions | BlueTech Careers",
-  description: "Search open BlueTech jobs by role, location, and department.",
+  title: "Open roles",
+  description: "Search open BlueTech roles by title, team, work setup and type.",
 };
 
 export default function JobsPage() {
-  // JobBoard reads the URL with useSearchParams, which needs a Suspense boundary.
+  // JobsView reads filters from the URL (useSearchParams), which needs a Suspense boundary.
   return (
-    <Suspense fallback={<main className="main-content jobs-page"><p className="muted-note">Loading positions…</p></main>}>
-      <JobBoard />
+    <Suspense fallback={<main className="page container"><JobListSkeleton /></main>}>
+      <JobsView />
     </Suspense>
   );
 }

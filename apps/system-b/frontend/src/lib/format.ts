@@ -19,12 +19,7 @@ export function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export const ROLE_LABELS = {
-  HR_STAFF: "HR Staff",
-  HR_MANAGER: "HR Manager",
-  EMPLOYEE: "Employee",
-  HRMS_ADMIN: "HRMS Admin",
-} as const;
+export { HRMS_ROLE_LABELS as ROLE_LABELS } from "@bluetech/shared";
 
 export const money = (value: number | null | undefined) =>
   value === null || value === undefined ? "—" : peso.format(value);
@@ -55,11 +50,41 @@ export function formatDateTime(value: string | null | undefined): string {
 
 export function timeAgo(value: string | null | undefined): string {
   if (!value) return "";
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
+  const ms = Date.now() - new Date(value).getTime();
+  // Plain dates have no time of day.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) && ms < 86_400_000) {
+    const mins = Math.max(0, Math.floor(ms / 60_000));
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+  }
+  const days = Math.floor(ms / 86_400_000);
   if (days <= 0) return "Today";
   if (days === 1) return "1 day ago";
   if (days < 7) return `${days} days ago`;
   const weeks = Math.floor(days / 7);
   if (weeks < 5) return weeks === 1 ? "1 week ago" : `${weeks} weeks ago`;
   return formatDate(value);
+}
+
+/** "2026-12" -> "Dec 2026". */
+export function formatMonth(value: string): string {
+  const [y, m] = value.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-PH", { month: "short", year: "numeric" });
+}
+
+/** Compact peso for chart axes: 1250000 -> "₱1.25M". */
+export function compactMoney(value: number): string {
+  if (Math.abs(value) >= 1_000_000) return `₱${Number((value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 2))}M`;
+  if (Math.abs(value) >= 10_000) return `₱${Math.round(value / 1000)}K`;
+  return `₱${value.toLocaleString("en-PH")}`;
+}
+
+/** datetime-local input value <-> ISO. */
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

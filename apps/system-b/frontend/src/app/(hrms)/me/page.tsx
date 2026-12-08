@@ -1,9 +1,9 @@
 "use client";
 
-import type { AttendanceWithEmployee, EmployeeDetail, Paginated, Payslip } from "@bluetech/shared";
+import type { AttendanceWithEmployee, EmployeeDetail, OnboardingTask, Paginated, Payslip } from "@bluetech/shared";
 import { HRMS_ROUTES } from "@bluetech/shared";
 import { useState } from "react";
-import { AttendanceBadge, Drawer, EmploymentBadge, Facts, LoadState, PageHeader, Pager, PayslipView } from "@/components/ui";
+import { AttendanceBadge, Drawer, EmploymentBadge, Facts, LoadState, PageHeader, Pager, PayslipView, Progress } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatTime, money } from "@/lib/format";
@@ -16,7 +16,7 @@ export default function MePage() {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   }), []);
-  const [tab, setTab] = useState<"attendance" | "payslips">("attendance");
+  const [tab, setTab] = useState<"attendance" | "payslips" | "onboarding">("attendance");
 
   if (profile.loading && profile.data === null && !profile.error) return <p className="muted">Loading…</p>;
   if (profile.error) return <LoadState loading={false} error={profile.error} onRetry={profile.reload} />;
@@ -49,8 +49,9 @@ export default function MePage() {
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === "attendance"} className={`tab${tab === "attendance" ? " active" : ""}`} onClick={() => setTab("attendance")}>My attendance</button>
         <button role="tab" aria-selected={tab === "payslips"} className={`tab${tab === "payslips" ? " active" : ""}`} onClick={() => setTab("payslips")}>My payslips</button>
+        {e.onboarding.total > 0 && <button role="tab" aria-selected={tab === "onboarding"} className={`tab${tab === "onboarding" ? " active" : ""}`} onClick={() => setTab("onboarding")}>Onboarding · {e.onboarding.done}/{e.onboarding.total}</button>}
       </div>
-      {tab === "attendance" ? <MyAttendance /> : <MyPayslips />}
+      {tab === "attendance" ? <MyAttendance /> : tab === "payslips" ? <MyPayslips /> : <MyOnboarding />}
     </>
   );
 }
@@ -110,6 +111,32 @@ function MyPayslips() {
         <Drawer title="Payslip" subtitle={formatDate(viewing.payroll_date)} onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => window.print()}>Print</button>}>
           <PayslipView payslip={viewing} />
         </Drawer>
+      )}
+    </>
+  );
+}
+
+/** Read-only: HR ticks items off as documents and equipment are handed over. */
+function MyOnboarding() {
+  const { request } = useAuth();
+  const tasks = useResource(() => request<OnboardingTask[]>(HRMS_ROUTES.me.onboarding), []);
+  const list = tasks.data ?? [];
+  return (
+    <>
+      <LoadState loading={tasks.loading && !tasks.data} error={tasks.error} onRetry={tasks.reload} />
+      {tasks.data && (
+        <section className="card">
+          <div className="card-head"><h2>Your first weeks</h2><Progress done={list.filter((t) => t.done_at).length} total={list.length} /></div>
+          <p className="muted small">Bring these to HR. They tick each one off once it’s received.</p>
+          <ul className="checklist">
+            {list.map((t) => (
+              <li key={t.id} className={t.done_at ? "done" : ""}>
+                <span className="check"><span aria-hidden="true">{t.done_at ? "✓" : "○"}</span><span>{t.title}</span></span>
+                <span className="muted small">{t.category}{t.due_date && !t.done_at ? ` · due ${formatDate(t.due_date)}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

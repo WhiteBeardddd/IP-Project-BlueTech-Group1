@@ -4,14 +4,17 @@
  * frontends use them directly to type fetch calls.
  */
 
-import type { ISODate, PaginationQuery, TimeString, UUID } from '../common.js';
-import type { Candidate, Employee, HrmsSession, Payroll, Salary } from './entities.js';
+import type { ISODate, ISODateTime, PaginationQuery, TimeString, UUID } from '../common.js';
+import type { OnboardingCategory as OnboardingTaskCategory } from './enums.js';
 import type {
-  AttendanceStatus,
-  CandidateReviewStatus,
-  EmploymentStatus,
-  HrmsRole,
-} from './enums.js';
+  ApplicationStatus,
+  EmploymentType,
+  JobStatus,
+  ScreeningQuestion,
+  WorkSetup,
+} from '../recruitment/pipeline.js';
+import type { HrmsSession, Payroll } from './entities.js';
+import type { AttendanceStatus, EmploymentStatus, HrmsRole } from './enums.js';
 
 // ---------- auth / users ----------
 export interface LoginDto {
@@ -34,6 +37,7 @@ export interface HrmsJwtPayload {
 }
 export interface CreateUserDto {
   email: string;
+  full_name?: string | null;
   /** Plain text in the request; the backend hashes it before insert. */
   password: string;
   /** Defaults to EMPLOYEE. */
@@ -41,6 +45,7 @@ export interface CreateUserDto {
 }
 export interface UpdateUserDto {
   email?: string;
+  full_name?: string | null;
   password?: string;
   role?: HrmsRole;
 }
@@ -122,29 +127,110 @@ export interface PayrollQuery extends PaginationQuery {
   to?: ISODate;
 }
 
-// ---------- candidates (HR Manager review) ----------
-export interface CandidateQuery extends PaginationQuery {
-  status?: CandidateReviewStatus;
+// ---------- recruitment: jobs ----------
+export interface CreateJobDto {
+  title: string;
+  department: string;
+  location: string;
+  work_setup: WorkSetup;
+  employment_type: EmploymentType;
+  summary?: string;
+  description: string;
+  responsibilities?: string[];
+  requirements?: string[];
+  salary_min?: number | null;
+  salary_max?: number | null;
+  openings?: number;
+  screening_questions?: ScreeningQuestion[];
+  closes_at?: ISODate | null;
+}
+export type UpdateJobDto = Partial<CreateJobDto>;
+
+export interface SetJobStatusDto {
+  status: JobStatus;
+}
+
+export interface JobQuery extends PaginationQuery {
+  status?: JobStatus;
+  department?: string;
   search?: string;
 }
 
-/** Fields the HR Manager can adjust at approval; defaults come from the candidate's offer. */
-export interface ApproveCandidateDto {
+// ---------- recruitment: applicants ----------
+export interface ApplicationQuery extends PaginationQuery {
+  job_id?: UUID;
+  status?: ApplicationStatus;
+  /** Matches name, email or reference code. */
+  search?: string;
+}
+
+export interface MoveStageDto {
+  to: ApplicationStatus;
+  /** Shown to the applicant on the Job Board unless `internal` is true. */
+  note?: string;
+  internal?: boolean;
+  /** For interview / exam stages. */
+  next_step_at?: ISODateTime | null;
+  next_step_location?: string | null;
+}
+
+export interface ExtendOfferDto {
+  basic_salary: number;
+  allowance?: number;
+  start_date?: ISODate | null;
+  note?: string;
+}
+
+/** HR Manager's final step; defaults come from the job and the accepted offer. */
+export interface HireApplicantDto {
   position?: string;
   department?: string;
   date_hired?: ISODate;
   employment_status?: EmploymentStatus;
   basic_salary?: number;
   allowance?: number;
-  review_notes?: string;
 }
 
-export interface RejectCandidateDto {
-  review_notes: string;
+export interface AddApplicationNoteDto {
+  body: string;
 }
 
-export interface ApproveCandidateResponse {
-  candidate: Candidate;
-  employee: Employee;
-  salary: Salary;
+export interface RateApplicationDto {
+  rating: number | null;
+}
+
+// ---------- onboarding ----------
+export interface CreateOnboardingTaskDto {
+  title: string;
+  category: OnboardingTaskCategory;
+  due_date?: ISODate | null;
+}
+export interface UpdateOnboardingTaskDto {
+  done?: boolean;
+  title?: string;
+  due_date?: ISODate | null;
+}
+
+// ---------- settings ----------
+export interface UpdateCompanySettingsDto {
+  company_name?: string;
+  tagline?: string;
+  about?: string | null;
+  hr_contact_email?: string | null;
+  probation_months?: number;
+}
+
+export interface CreateDepartmentDto {
+  name: string;
+  description?: string | null;
+}
+export interface UpdateDepartmentDto {
+  name?: string;
+  description?: string | null;
+  is_active?: boolean;
+}
+
+export interface ChangePasswordDto {
+  current_password: string;
+  new_password: string;
 }

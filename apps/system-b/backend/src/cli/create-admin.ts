@@ -3,21 +3,22 @@
  *
  *   pnpm create-admin admin@bluetech.local "a-strong-password"
  *
- * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from .env or the environment.
+ * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from the root .env or environment.
  */
+import '../trust-system-ca.js';
 import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import type { Database } from '@bluetech/shared';
+import { HRMS_DB_SCHEMA, type Database } from '@bluetech/shared';
 
 try {
-  process.loadEnvFile('.env');
+  process.loadEnvFile('../../../.env');
 } catch {
   // No .env file; rely on the environment.
 }
 
-const [email, password] = process.argv.slice(2);
+const [email, password, fullName = 'HRMS Admin'] = process.argv.slice(2);
 if (!email || !password) {
-  console.error('Usage: pnpm create-admin <email> <password>');
+  console.error('Usage: pnpm create-admin <email> <password> [full name]');
   process.exit(1);
 }
 if (password.length < 8) {
@@ -32,13 +33,17 @@ if (!url || !key) {
   process.exit(1);
 }
 
-const db = createClient<Database>(url, key, { auth: { persistSession: false } });
+const db = createClient<Database, typeof HRMS_DB_SCHEMA>(url.replace(/\/+$/, ''), key, {
+  db: { schema: HRMS_DB_SCHEMA },
+  auth: { persistSession: false },
+});
 const { data, error } = await db
   .from('users')
   .insert({
     email: email.toLowerCase(),
     password: await bcrypt.hash(password, 10),
     role: 'HRMS_ADMIN',
+    full_name: fullName,
   })
   .select('id, email, role')
   .single();

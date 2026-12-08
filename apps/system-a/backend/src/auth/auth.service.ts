@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import type { JobBoardAccount, JobBoardJwtPayload, JobBoardLoginResponse } from '@bluetech/shared';
 import { AccountsService } from '../accounts/accounts.service.js';
-import type { LoginBody, RegisterRecruiterBody } from './auth.dto.js';
+import type { LoginBody, RegisterApplicantBody } from './auth.dto.js';
 
 export const DEFAULT_JWT_EXPIRES_IN_SECONDS = 8 * 60 * 60;
 
@@ -24,34 +24,32 @@ export class AuthService {
     dummyHash ??= await bcrypt.hash('not-a-real-password', 10);
     const valid = await bcrypt.compare(body.password, row?.password ?? dummyHash);
     if (!row || !valid) throw new UnauthorizedException('Invalid email or password');
-
     // Status is only revealed after the password checks out.
-    if (row.status === 'PENDING') {
-      throw new ForbiddenException('Your account is awaiting admin approval');
-    }
     if (row.status === 'SUSPENDED') throw new ForbiddenException('Your account has been suspended');
 
-    const payload: JobBoardJwtPayload = { sub: row.id, email: row.email, role: row.role };
+    await this.accounts.touchLogin(row.id);
     const { password: _password, ...account } = row;
-    return {
-      access_token: await this.jwt.signAsync(payload),
-      token_type: 'Bearer',
-      expires_in: Number(
-        this.config.get('JWT_EXPIRES_IN_SECONDS') ?? DEFAULT_JWT_EXPIRES_IN_SECONDS,
-      ),
-      account,
-    };
+    return this.issue(account);
   }
 
-  async register(body: RegisterRecruiterBody): Promise<{ message: string; account: JobBoardAccount }> {
-    const account = await this.accounts.registerRecruiter(body);
-    return {
-      message: 'Registration received. An admin will review your account before you can sign in.',
-      account,
-    };
+  /** Applicants sign themselves up and are signed in straight away. */
+  async register(body: RegisterApplicantBody): Promise<JobBoardLoginResponse> {
+    const account = await this.accounts.registerApplicant(body);
+    await this.accounts.touchLogin(account.id);
+    return this.issue(account);
   }
 
   me(accountId: string): Promise<JobBoardAccount> {
     return this.accounts.findOne(accountId);
+  }
+
+  private async issue(account: JobBoardAccount): Promise<JobBoardLoginResponse> {
+    const payload: JobBoardJwtPayload = { sub: account.id, email: account.email, role: account.role };
+    return {
+      access_token: await this.jwt.signAsync(payload),
+      token_type: 'Bearer',
+      expires_in: Number(this.config.get('JWT_EXPIRES_IN_SECONDS') ?? DEFAULT_JWT_EXPIRES_IN_SECONDS),
+      account,
+    };
   }
 }

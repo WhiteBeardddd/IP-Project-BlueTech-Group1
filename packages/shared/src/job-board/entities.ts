@@ -1,143 +1,128 @@
-/** System A (Job Board) models as returned by its API. */
+/** System A (Job Board) API models: what its backend returns to its frontend. */
 
-import type { ISODate, ISODateTime, UUID } from '../common.js';
+import type { ISODateTime, Paginated, PaginationQuery, UUID } from '../common.js';
 import type {
-  ApplicationStatus,
-  EmploymentType,
-  HrmsSyncStatus,
-  JobBoardRole,
-  JobStatus,
-  OfferStatus,
-  RecruiterAccountStatus,
-  WorkSetup,
-} from './enums.js';
+  ApplicantApplicationView,
+  CompanyProfile,
+  PublicJob,
+} from '../integration/contract.js';
+import type { ApplicationStatus } from '../recruitment/pipeline.js';
+import type {
+  AccountsRow,
+  IntegrationLogRow,
+  JbApplicationsRow,
+  NotificationsRow,
+  PortalSettingsRow,
+  WebhookInboxRow,
+} from './database.types.js';
+import type { AccountStatus, JobBoardRole } from './enums.js';
 
-export interface JobBoardAccount {
-  id: UUID;
+/** An account as returned by the API — never the password hash. */
+export type JobBoardAccount = Omit<AccountsRow, 'password'>;
+
+export interface JobBoardLoginResponse {
+  access_token: string;
+  token_type: 'Bearer';
+  expires_in: number;
+  account: JobBoardAccount;
+}
+
+/** Claims inside System A's access token. */
+export interface JobBoardJwtPayload {
+  sub: UUID;
   email: string;
-  full_name: string;
   role: JobBoardRole;
-  /** Company the recruiter represents (null for admins). */
-  company_name: string | null;
-  status: RecruiterAccountStatus;
-  created_at: ISODateTime;
 }
 
-export interface ScreeningQuestion {
-  id: string;
-  prompt: string;
-  required: boolean;
-}
+/** Applicant's list entry (local mirror, refreshed by HRMS webhooks). */
+export type MyApplication = Omit<JbApplicationsRow, 'applicant_id'>;
 
-export interface JobPosting {
+/** Application detail: live from the HRMS, or the mirror when the HRMS is unreachable. */
+export interface MyApplicationDetail {
   id: UUID;
-  recruiter_id: UUID;
-  title: string;
-  department: string;
-  location: string;
-  work_setup: WorkSetup;
-  employment_type: EmploymentType;
-  description: string;
-  requirements: string[];
-  salary_min: number | null;
-  salary_max: number | null;
-  screening_questions: ScreeningQuestion[];
-  status: JobStatus;
-  /** Admin's reason when a posting is rejected or taken down. */
-  moderation_note: string | null;
-  created_at: ISODateTime;
-  published_at: ISODateTime | null;
-  closes_at: ISODate | null;
+  live: ApplicantApplicationView | null;
+  mirror: MyApplication;
+  /** True when the HRMS could not be reached and only the mirror is shown. */
+  stale: boolean;
 }
 
-/** Public listing card — what applicants see without logging in. */
-export type JobListing = Pick<
-  JobPosting,
-  | 'id'
-  | 'title'
-  | 'department'
-  | 'location'
-  | 'work_setup'
-  | 'employment_type'
-  | 'salary_min'
-  | 'salary_max'
-  | 'published_at'
-  | 'closes_at'
-> & { company_name: string };
+export type ApplicantNotification = NotificationsRow;
+export type PortalSettings = PortalSettingsRow;
+export type IntegrationLogEntry = IntegrationLogRow;
+export type WebhookInboxEntry = WebhookInboxRow;
 
-export interface JobDetail extends JobListing {
-  description: string;
-  requirements: string[];
-  screening_questions: ScreeningQuestion[];
+/** A page of jobs fetched from the HRMS. `stale` = served from cache because the HRMS is down. */
+export interface JobsPage extends Paginated<PublicJob> {
+  stale: boolean;
 }
 
-export interface ScreeningAnswer {
-  question_id: string;
-  answer: string;
+export interface HomeContent {
+  settings: PortalSettings;
+  company: CompanyProfile | null;
+  featured: PublicJob[];
+  hrms_online: boolean;
 }
 
-export interface StageChange {
-  from: ApplicationStatus | null;
-  to: ApplicationStatus;
-  changed_by: UUID | null;
-  note: string | null;
-  changed_at: ISODateTime;
+export interface ApplicantSummary extends JobBoardAccount {
+  application_count: number;
 }
 
-export interface JobOffer {
-  basic_salary: number;
-  allowance: number;
-  start_date: ISODate | null;
-  status: OfferStatus;
-  extended_at: ISODateTime;
-  responded_at: ISODateTime | null;
+export interface PortalOverview {
+  applicants: { total: number; active: number; suspended: number; new_7d: number };
+  applications: { total: number; by_status: { status: ApplicationStatus; count: number }[] };
+  integration: {
+    hrms_online: boolean;
+    hrms_latency_ms: number | null;
+    calls_24h: number;
+    failures_24h: number;
+    avg_duration_ms: number | null;
+    webhooks_24h: number;
+    last_webhook_at: ISODateTime | null;
+    emails_24h: number;
+  };
 }
 
-export interface HrmsSync {
-  status: HrmsSyncStatus;
-  /** candidates.id returned by System B. */
-  candidate_id: UUID | null;
-  attempts: number;
-  last_error: string | null;
-  last_attempt_at: ISODateTime | null;
-}
-
-export interface Application {
-  id: UUID;
-  job_id: UUID;
-  /** Human-friendly code shown to the applicant, e.g. "BT-7K3Q9X". */
-  reference_code: string;
-  full_name: string;
+// ---------- request bodies ----------
+export interface RegisterApplicantDto {
   email: string;
-  contact_number: string | null;
-  resume_url: string;
-  answers: ScreeningAnswer[];
-  status: ApplicationStatus;
-  stage_history: StageChange[];
-  offer: JobOffer | null;
-  hrms_sync: HrmsSync;
-  created_at: ISODateTime;
-  updated_at: ISODateTime;
+  password: string;
+  full_name: string;
+  contact_number?: string | null;
 }
 
-/** Recruiter's pipeline/kanban card. */
-export type ApplicationCard = Pick<
-  Application,
-  'id' | 'reference_code' | 'full_name' | 'email' | 'status' | 'updated_at'
-> & { job_title: string };
+export interface JobBoardLoginDto {
+  email: string;
+  password: string;
+}
 
-/**
- * Public status page behind the applicant's unique link.
- * Exposes no recruiter notes or internal history.
- */
-export interface ApplicationStatusView {
-  reference_code: string;
-  job_title: string;
-  company_name: string;
-  status: ApplicationStatus;
-  status_label: string;
-  /** Present once an offer has been extended; `status` says whether it's still awaiting a response. */
-  offer: Pick<JobOffer, 'basic_salary' | 'allowance' | 'start_date' | 'status'> | null;
-  submitted_at: ISODateTime;
-  updated_at: ISODateTime;
+export interface UpdateProfileDto {
+  full_name?: string;
+  contact_number?: string | null;
+  headline?: string | null;
+  location?: string | null;
+}
+
+export interface ApplyDto {
+  cover_letter?: string | null;
+  contact_number?: string | null;
+  /** JSON-encoded ScreeningAnswer[] (multipart field). */
+  answers?: string;
+}
+
+export interface UpdatePortalSettingsDto {
+  hero_title?: string;
+  hero_subtitle?: string;
+  announcement?: string | null;
+  featured_job_ids?: UUID[];
+}
+
+export interface AccountQuery extends PaginationQuery {
+  search?: string;
+  status?: AccountStatus;
+}
+
+export interface IntegrationLogQuery extends PaginationQuery {
+  direction?: 'OUTBOUND' | 'INBOUND';
+  target?: 'HRMS' | 'BREVO' | 'GEMINI';
+  failed_only?: boolean;
 }

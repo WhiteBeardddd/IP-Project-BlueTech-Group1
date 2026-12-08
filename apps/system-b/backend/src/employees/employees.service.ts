@@ -36,13 +36,18 @@ export class EmployeesService {
     return toPaginated(await q, range);
   }
 
-  /** Profile plus current salary, for the employee directory drawer. */
+  /** Profile, current salary and onboarding progress, for the employee drawer. */
   async findOne(id: string): Promise<EmployeeDetail> {
     const row = unwrap(
       await this.db.from('employees').select('*, salary:salaries(*)').eq('id', id).single(),
       NOT_FOUND,
     );
-    return row as EmployeeDetail;
+    const tasks = await this.db.from('onboarding_tasks').select('done_at').eq('employee_id', id);
+    if (tasks.error) throw toHttpException(tasks.error);
+    return {
+      ...(row as Omit<EmployeeDetail, 'onboarding'>),
+      onboarding: { total: tasks.data.length, done: tasks.data.filter((t) => t.done_at).length },
+    };
   }
 
   /** The employee record linked to a user account (matched on email), if any. */

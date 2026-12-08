@@ -1,22 +1,23 @@
 /**
- * Creates the first JOB_BOARD_ADMIN account. Recruiters self-register via
- * POST /auth/register and are activated by an admin.
+ * Creates a PORTAL_ADMIN account for the Job Board. Applicants register
+ * themselves through POST /auth/register.
  *
  *   pnpm create-admin admin@jobboard.local "a-strong-password" "Admin Name"
  *
- * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from .env or the environment.
+ * Reads SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from the root .env or environment.
  */
+import '../trust-system-ca.js';
 import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import type { JobBoardDatabase } from '@bluetech/shared';
+import { JOB_BOARD_DB_SCHEMA, type JobBoardDatabase } from '@bluetech/shared';
 
 try {
-  process.loadEnvFile('.env');
+  process.loadEnvFile('../../../.env');
 } catch {
   // No .env file; rely on the environment.
 }
 
-const [email, password, fullName = 'Job Board Admin'] = process.argv.slice(2);
+const [email, password, fullName = 'Portal Admin'] = process.argv.slice(2);
 if (!email || !password) {
   console.error('Usage: pnpm create-admin <email> <password> [full name]');
   process.exit(1);
@@ -33,14 +34,17 @@ if (!url || !key) {
   process.exit(1);
 }
 
-const db = createClient<JobBoardDatabase>(url, key, { auth: { persistSession: false } });
+const db = createClient<JobBoardDatabase, typeof JOB_BOARD_DB_SCHEMA>(url, key, {
+  auth: { persistSession: false },
+  db: { schema: JOB_BOARD_DB_SCHEMA },
+});
 const { data, error } = await db
   .from('accounts')
   .insert({
     email: email.toLowerCase(),
     password: await bcrypt.hash(password, 10),
     full_name: fullName,
-    role: 'JOB_BOARD_ADMIN',
+    role: 'PORTAL_ADMIN',
     status: 'ACTIVE',
   })
   .select('id, email, role')

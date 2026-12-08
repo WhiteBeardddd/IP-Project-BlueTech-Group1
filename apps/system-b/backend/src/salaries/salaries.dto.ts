@@ -1,5 +1,5 @@
-import { OmitType, PartialType } from '@nestjs/mapped-types';
-import { IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { OmitType, PartialType } from '@nestjs/swagger';
+import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import type { CreateSalaryDto, UpdateSalaryDto, UUID } from '@bluetech/shared';
 import { PaginationQueryDto } from '../common/pagination.js';
 
@@ -32,4 +32,12 @@ export class SalaryQuery extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   employee_id?: UUID;
+
+  @IsOptional()
+  @IsString()
+  department?: string;
+
+  @IsOptional()
+  @IsString()
+  search?: string;
 }

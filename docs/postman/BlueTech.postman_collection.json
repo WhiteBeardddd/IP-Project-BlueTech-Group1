@@ -1,0 +1,682 @@
+{
+  "info": {
+    "name": "BlueTech + CubeTech integration demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Import with BlueTech.local.postman_environment.json. Fill credentials and integration_key locally. Execute requests individually. The last two folders call external services or change real demo data; do not run the whole collection blindly. For every backend route, import each /docs-json URL into Postman."
+  },
+  "item": [
+    {
+      "name": "1. Public read-only checks",
+      "item": [
+        {
+          "name": "Job Board health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/health",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/health",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Homepage and company profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/home",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Published jobs (paginated)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/jobs?page=1&pageSize=10",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Careers FAQ topics (no Gemini call)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/chat/topics",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Login (save separate tokens)",
+      "item": [
+        {
+          "name": "Job Board login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/auth/login",
+            "description": "Use an existing account. On success, the test script saves this system's bearer token in your selected local environment. Tokens cannot be exchanged between systems.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{job_board_email}}\",\n  \"password\": \"{{job_board_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.environment.set(\"job_board_token\", pm.response.json().access_token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/auth/login",
+            "description": "Use an existing account. On success, the test script saves this system's bearer token in your selected local environment. Tokens cannot be exchanged between systems.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{hrms_email}}\",\n  \"password\": \"{{hrms_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.environment.set(\"hrms_token\", pm.response.json().access_token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Job Board current account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{job_board_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{job_board_url}}/auth/me",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS current user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrms_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{hrms_url}}/auth/me",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My Job Board applications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{job_board_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{job_board_url}}/me/applications",
+            "description": "Requires an APPLICANT account, not a portal admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Internal API (server-to-server)",
+      "item": [
+        {
+          "name": "HRMS company profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bluetech-api-key",
+                "value": "{{integration_key}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/integration/v1/company",
+            "description": "Fill integration_key with HRMS_INTEGRATION_API_KEY from the root .env. This is not a Supabase key."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS published jobs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bluetech-api-key",
+                "value": "{{integration_key}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/integration/v1/jobs?page=1&pageSize=10",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS published job detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bluetech-api-key",
+                "value": "{{integration_key}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/integration/v1/jobs/{{job_id}}",
+            "description": "Set job_id to an existing OPEN job UUID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Authentication and validation checks",
+      "item": [
+        {
+          "name": "Job Board rejects missing bearer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/auth/me",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS rejects missing bearer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/auth/me",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Internal API rejects missing key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{hrms_url}}/integration/v1/company",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login rejects invalid request fields",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. External API demos (run manually)",
+      "item": [
+        {
+          "name": "Gemini careers question",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/chat",
+            "description": "Makes a Gemini request when configured, subject to quota. Returns mode=gemini or the documented mode=guide fallback.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Can I upload a PDF resume?\",\n  \"history\": [],\n  \"page\": \"/jobs\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Reply shape\", () => { const data = pm.response.json(); pm.expect(data.reply).to.be.a(\"string\"); pm.expect([\"gemini\", \"guide\"]).to.include(data.mode); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gemini conversational follow-up",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{job_board_url}}/chat",
+            "description": "Includes both earlier user and assistant messages so the question has context.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"What about Word?\",\n  \"history\": [\n    {\n      \"role\": \"user\",\n      \"text\": \"Can I upload a PDF resume?\"\n    },\n    {\n      \"role\": \"assistant\",\n      \"text\": \"Yes, PDF resumes up to 5 MB are accepted.\"\n    }\n  ],\n  \"page\": \"/jobs\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Philippine holidays (Nager.Date)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrms_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{hrms_url}}/holidays?year=2026",
+            "description": "Calls Nager.Date or returns its cached result. Requires HRMS login."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Application demo (writes data; run manually)",
+      "item": [
+        {
+          "name": "Submit applicant resume",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{job_board_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{job_board_url}}/jobs/{{job_id}}/apply",
+            "description": "Select a real PDF/DOC/DOCX file up to 5 MB in the resume row. Use an applicant token and OPEN job_id; fill answers with a JSON-encoded array matching any required screening questions. Sends a real application to HRMS and may trigger transactional email. Do not set Content-Type manually; Postman supplies the multipart boundary.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "cover_letter",
+                  "type": "text",
+                  "value": "Integration programming demo application."
+                },
+                {
+                  "key": "answers",
+                  "type": "text",
+                  "value": "[]"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HRMS move application to screening",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrms_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{hrms_url}}/applications/{{application_id}}/stage",
+            "description": "Set application_id from the submitted application/HRMS list. Requires manageApplicants permission. Changes stage, queues a signed webhook and may send email. After delivery, inspect My Job Board applications to see the synchronized status.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"SCREENING\",\n  \"note\": \"Integration demo screening update.\",\n  \"internal\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

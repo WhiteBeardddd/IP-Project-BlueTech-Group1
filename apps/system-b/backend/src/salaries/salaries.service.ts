@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { Paginated, Salary } from '@bluetech/shared';
+import type { Paginated, Salary, SalaryWithEmployee } from '@bluetech/shared';
 import { assertDeleted } from '../common/delete.js';
-import { pageRange, toPaginated } from '../common/pagination.js';
+import { pageRange, sanitizeSearch, toPaginated } from '../common/pagination.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { unwrap } from '../supabase/supabase-error.js';
 import type { CreateSalaryBody, SalaryQuery, UpdateSalaryBody } from './salaries.dto.js';
@@ -20,15 +20,22 @@ export class SalariesService {
     return this.supabase.db;
   }
 
-  async findAll(query: SalaryQuery): Promise<Paginated<Salary>> {
+  /** Salary rows joined to their employee (salaries page). */
+  async findAll(query: SalaryQuery): Promise<Paginated<SalaryWithEmployee>> {
     const range = pageRange(query);
     let q = this.db
       .from('salaries')
-      .select('*', { count: 'exact' })
+      .select(
+        '*, employee:employees!inner(id, employee_id, full_name, position, department, employment_status)',
+        { count: 'exact' },
+      )
       .order('updated_at', { ascending: false })
       .range(range.from, range.to);
     if (query.employee_id) q = q.eq('employee_id', query.employee_id);
-    return toPaginated(await q, range);
+    if (query.department) q = q.eq('employee.department', query.department);
+    const search = query.search ? sanitizeSearch(query.search) : '';
+    if (search) q = q.or(`full_name.ilike.%${search}%,employee_id.ilike.%${search}%`, { referencedTable: 'employee' });
+    return toPaginated(await q, range) as unknown as Paginated<SalaryWithEmployee>;
   }
 
   async findOne(id: string): Promise<Salary> {

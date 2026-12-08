@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import type { JobBoardRole, UUID } from '@bluetech/shared';
 
-/** The signed-in recruiter or admin. Role and status are re-read from the DB per request. */
+/** The signed-in applicant or portal admin. Role and status are re-read from the DB per request. */
 export interface AuthAccount {
   id: UUID;
   email: string;

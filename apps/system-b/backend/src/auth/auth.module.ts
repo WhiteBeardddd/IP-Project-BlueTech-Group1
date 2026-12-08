@@ -16,9 +16,9 @@ import { PermissionGuard } from './permission.guard.js';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const secret = config.get<string>('JWT_SECRET');
+        const secret = config.get<string>('SYSTEM_B_JWT_SECRET') ?? config.get<string>('JWT_SECRET');
         if (!secret || secret.length < 32) {
-          throw new Error('JWT_SECRET must be set to at least 32 characters (see .env.example)');
+          throw new Error('SYSTEM_B_JWT_SECRET must be set to at least 32 characters (see root .env.example)');
         }
         return {
           secret,

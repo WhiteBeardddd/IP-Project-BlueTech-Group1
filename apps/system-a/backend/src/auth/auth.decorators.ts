@@ -5,7 +5,7 @@ import type { AuthAccount, AuthenticatedRequest } from './auth.types.js';
 export const IS_PUBLIC_KEY = 'auth:isPublic';
 export const ROLES_KEY = 'auth:roles';
 
-/** No login required (job listings, applying, the applicant status page). */
+/** No login required (home page, job listings, HRMS webhooks). */
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 /** Restricts a controller or route to these roles; method-level overrides controller-level. */

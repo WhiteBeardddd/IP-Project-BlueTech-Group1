@@ -1,11 +1,13 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { OmitType } from '@nestjs/mapped-types';
+import { OmitType } from '@nestjs/swagger';
 import { AttendanceQueryDto } from '../attendance/attendance.dto.js';
 import { AttendanceService } from '../attendance/attendance.service.js';
 import { CurrentUser, RequirePermission } from '../auth/auth.decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import { PayrollQueryDto } from '../payroll/payroll.dto.js';
+import { OnboardingService } from '../onboarding/onboarding.service.js';
 import { PayrollService } from '../payroll/payroll.service.js';
 
 class MyAttendanceQuery extends OmitType(AttendanceQueryDto, ['employee_id'] as const) {}
@@ -15,6 +17,7 @@ class MyPayslipQuery extends OmitType(PayrollQueryDto, ['employee_id'] as const)
  * Employee self-service. Every query is pinned to the caller's own employee
  * record (linked by email), so no role can read someone else's data here.
  */
+@ApiBearerAuth()
 @Controller('me')
 @RequirePermission('selfService')
 export class MeController {
@@ -22,6 +25,7 @@ export class MeController {
     private readonly employees: EmployeesService,
     private readonly attendance: AttendanceService,
     private readonly payroll: PayrollService,
+    private readonly onboarding: OnboardingService,
   ) {}
 
   @Get('profile')
@@ -46,6 +50,12 @@ export class MeController {
     // 404 rather than 403 so other people's payslip ids aren't confirmed to exist.
     if (payslip.employee_id !== employeeId) throw new NotFoundException('Payroll record not found');
     return payslip;
+  }
+
+  /** The caller's onboarding checklist (read-only for employees). */
+  @Get('onboarding')
+  async myOnboarding(@CurrentUser() user: AuthUser) {
+    return this.onboarding.forEmployee(await this.employeeIdOf(user));
   }
 
   private async employeeIdOf(user: AuthUser): Promise<string> {

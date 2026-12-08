@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -17,6 +18,7 @@ import { SalariesService } from '../salaries/salaries.service.js';
 import { CreateEmployeeBody, EmployeeQueryDto, UpdateEmployeeBody } from './employees.dto.js';
 import { EmployeesService } from './employees.service.js';
 
+@ApiBearerAuth()
 @Controller('employees')
 @RequirePermission('viewHrRecords')
 export class EmployeesController {
