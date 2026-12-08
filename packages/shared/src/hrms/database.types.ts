@@ -288,6 +288,20 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      reapply_application: {
+        Args: {
+          p_application_id: UUID;
+          p_applicant_ref: string;
+          p_expected_updated_at: ISODateTime;
+          p_full_name: string;
+          p_email: string;
+          p_contact_number: string | null;
+          p_cover_letter: string | null;
+          p_resume_path: string;
+          p_answers: ScreeningAnswer[];
+        };
+        Returns: ApplicationsRow[];
+      };
       transition_application: {
         Args: {
           p_application_id: UUID;

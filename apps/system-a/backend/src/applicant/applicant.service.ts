@@ -1,6 +1,5 @@
 import {
   BadGatewayException,
-  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -54,14 +53,7 @@ export class ApplicantService {
   async apply(accountId: string, jobId: string, body: ApplyBody, file: UploadedResume | undefined): Promise<MyApplicationDetail> {
     // Validate locally first so a bad file never leaves the Job Board.
     validateResume(file);
-    const existing = await this.db
-      .from('applications')
-      .select('id')
-      .eq('applicant_id', accountId)
-      .eq('job_id', jobId)
-      .maybeSingle();
-    if (existing.data) throw new ConflictException('You have already applied to this job');
-
+    // The HRMS owns duplicate checks and the reapplication limit.
     const account = await this.accounts.findOne(accountId);
     const contact = body.contact_number?.trim() || account.contact_number;
     const form = new FormData();
@@ -82,7 +74,7 @@ export class ApplicantService {
     const mirror = unwrap(
       await this.db
         .from('applications')
-        .insert({
+        .upsert({
           applicant_id: account.id,
           hrms_application_id: view.id,
           job_id: view.job.id,
@@ -91,7 +83,7 @@ export class ApplicantService {
           reference_code: view.reference_code,
           status: view.status,
           next_step_at: view.next_step_at,
-        })
+        }, { onConflict: 'hrms_application_id' })
         .select(MIRROR_COLUMNS)
         .single(),
     );

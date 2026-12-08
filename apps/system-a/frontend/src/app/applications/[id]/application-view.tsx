@@ -1,18 +1,18 @@
 "use client";
 
-import { ArrowLeft, CalendarBlank, Check, MapPin } from "@phosphor-icons/react";
+import { ArrowLeft, CalendarBlank, Check, MapPin, X } from "@phosphor-icons/react";
 import type { ApplicationStatus, MyApplicationDetail } from "@bluetech/shared";
 import { APPLICANT_STATUS_COPY, buildPath, canWithdraw, isClosed, JOB_BOARD_ROUTES, stageIndex } from "@bluetech/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, errorText } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatDateTime, money, timeAgo } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 import { Alert, EmptyState, LoadError, StaleNotice, StatusPill } from "../../components/ui";
 
-/** Stages shown in the tracker. OFFER and HIRED are merged into the last two steps. */
+/** Stages shown in the applicant tracker. */
 const TRACK: { stage: ApplicationStatus; label: string }[] = [
   { stage: "APPLIED", label: "Applied" },
   { stage: "SCREENING", label: "Review" },
@@ -32,17 +32,22 @@ export default function ApplicationView({ id }: { id: string }) {
       throw err;
     }),
     [id],
+    5_000,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [decision, setDecision] = useState<"accept" | "decline" | null>(null);
 
   async function act(path: string, body: unknown) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
       detail.setData(await request<MyApplicationDetail>(buildPath(path, { id }), { body }));
+      detail.reload();
       setWithdrawing(false);
+      setDecision(null);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -50,7 +55,7 @@ export default function ApplicationView({ id }: { id: string }) {
     }
   }
 
-  if (detail.error) return <main className="page container"><LoadError error={detail.error} onRetry={detail.reload} /></main>;
+  if (detail.error && !detail.data) return <main className="page container"><LoadError error={detail.error} onRetry={detail.reload} /></main>;
   if (detail.loading && !detail.data) return <main className="page container"><div className="skeleton-block tall" aria-label="Loading" /></main>;
   const d = detail.data;
   if (!d) {
@@ -74,9 +79,10 @@ export default function ApplicationView({ id }: { id: string }) {
   return (
     <main className="page container narrow-page">
       <Link className="back-link" href="/applications"><ArrowLeft size={16} aria-hidden="true" /> My applications</Link>
-      {justApplied && <Alert tone="success">Application sent. The hiring team has it now, and we’ll email you when it moves.</Alert>}
+      {justApplied && <Alert tone="success">Application received. You can follow its progress and updates here.</Alert>}
       {d.stale && <StaleNotice what="This status" />}
-      {error && <Alert>{error}</Alert>}
+      {detail.error && <Alert tone="warning">Could not refresh your application. Showing the last available status; updates will retry automatically.</Alert>}
+      {error && !decision && <Alert>{error}</Alert>}
 
       <header className="app-head">
         <div>
@@ -88,10 +94,12 @@ export default function ApplicationView({ id }: { id: string }) {
 
       <ol className={`tracker${closed ? " is-closed" : ""}`} aria-label="Application progress">
         {TRACK.map((t, i) => {
-          const state = i < reached || status === "HIRED" ? "done" : i === reached && !closed ? "current" : "todo";
+          const current = i === reached && !closed;
+          const done = i < reached || status === "HIRED" || t.stage === "APPLIED";
+          const state = `${done ? "done" : "todo"}${current ? " current" : ""}`;
           return (
-            <li key={t.stage} className={state} aria-current={state === "current" ? "step" : undefined}>
-              <span className="tracker-dot">{state === "done" ? <Check size={12} weight="bold" aria-hidden="true" /> : null}</span>
+            <li key={t.stage} className={state} aria-current={current ? "step" : undefined}>
+              <span className="tracker-dot">{done ? <Check size={12} weight="bold" aria-hidden="true" /> : null}</span>
               <span className="tracker-label">{t.label}</span>
             </li>
           );
@@ -119,13 +127,24 @@ export default function ApplicationView({ id }: { id: string }) {
           </dl>
           {offer.status === "PENDING" ? (
             <div className="form-actions">
-              <button className="btn btn-primary" disabled={busy} onClick={() => confirm("Accept this offer? The HR team will contact you about your first day.") && act(JOB_BOARD_ROUTES.me.offerResponse, { accept: true })}>Accept offer</button>
-              <button className="btn btn-ghost" disabled={busy} onClick={() => confirm("Decline this offer? This closes your application and can’t be undone.") && act(JOB_BOARD_ROUTES.me.offerResponse, { accept: false })}>Decline</button>
+              <button className="btn btn-primary" disabled={busy} onClick={() => { setError(null); setDecision("accept"); }}>Accept offer</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => { setError(null); setDecision("decline"); }}>Decline offer</button>
             </div>
           ) : (
             <p className="offer-status">You {offer.status === "ACCEPTED" ? "accepted" : "declined"} this offer {timeAgo(offer.responded_at)}.</p>
           )}
         </section>
+      )}
+
+      {decision && offer?.status === "PENDING" && status === "OFFER" && (
+        <OfferConfirmation
+          choice={decision}
+          jobTitle={live?.job.title ?? d.mirror.job_title}
+          busy={busy}
+          error={error}
+          onCancel={() => { if (!busy) { setDecision(null); setError(null); } }}
+          onConfirm={() => void act(JOB_BOARD_ROUTES.me.offerResponse, { accept: decision === "accept" })}
+        />
       )}
 
       {live && live.timeline.length > 0 && (
@@ -166,5 +185,47 @@ export default function ApplicationView({ id }: { id: string }) {
 
       <p className="fine-print">Submitted {formatDate(live?.submitted_at ?? d.mirror.created_at)}. Last synced with the HR system {timeAgo(d.mirror.last_synced_at)}.</p>
     </main>
+  );
+}
+
+function OfferConfirmation({ choice, jobTitle, busy, error, onCancel, onConfirm }: {
+  choice: "accept" | "decline";
+  jobTitle: string;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const accepting = choice === "accept";
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    const previous = document.activeElement;
+    node.showModal();
+    cancel.current?.focus();
+    return () => {
+      node.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
+
+  return (
+    <dialog ref={dialog} className="offer-confirm" aria-labelledby="offer-confirm-title" aria-describedby="offer-confirm-description" aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel(); }} onClick={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
+      <div className="offer-confirm-content">
+        <button className="icon-btn offer-confirm-close" type="button" aria-label="Close confirmation" disabled={busy} onClick={onCancel}><X size={20} aria-hidden="true" /></button>
+        <span className={`offer-confirm-icon${accepting ? "" : " is-decline"}`} aria-hidden="true">{accepting ? <Check size={26} weight="bold" /> : <X size={26} />}</span>
+        <h2 id="offer-confirm-title">{accepting ? "Accept this offer?" : "Decline this offer?"}</h2>
+        <p className="offer-confirm-role">{jobTitle}</p>
+        <p id="offer-confirm-description">{accepting ? "You’re confirming that you’d like to accept this role. HR still needs to complete your hire; accepting the offer does not mark you as hired." : "Declining marks this application as withdrawn. You won’t be able to accept this offer afterward. If you’re unsure, keep reviewing it before deciding."}</p>
+        {error && <Alert>{error}</Alert>}
+        <div className="offer-confirm-actions">
+          <button ref={cancel} className="btn" type="button" disabled={busy} onClick={onCancel}>Keep reviewing</button>
+          <button className={`btn ${accepting ? "btn-primary" : "btn-danger"}`} type="button" disabled={busy} onClick={onConfirm}>{busy ? (accepting ? "Accepting…" : "Declining…") : accepting ? "Yes, accept offer" : "Yes, decline offer"}</button>
+        </div>
+      </div>
+    </dialog>
   );
 }

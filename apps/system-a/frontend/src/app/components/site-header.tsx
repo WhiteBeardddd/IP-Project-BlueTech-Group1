@@ -8,6 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { initials, timeAgo } from "@/lib/format";
+import { useResource } from "@/lib/use-resource";
 import { Logo } from "./logo";
 
 export default function SiteHeader() {
@@ -98,26 +99,20 @@ function Notifications() {
   const { request } = useAuth();
   const pathname = usePathname();
   const { open, setOpen, ref } = usePopover();
-  const [data, setData] = useState<{ unread: number; items: ApplicantNotification[] } | null>(null);
-
-  // Refresh on navigation and every minute; HRMS webhooks create these server-side.
-  useEffect(() => {
-    let live = true;
-    const load = () => request<{ unread: number; items: ApplicantNotification[] }>(JOB_BOARD_ROUTES.me.notifications).then((d) => live && setData(d)).catch(() => {});
-    load();
-    const t = setInterval(load, 60_000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [request, pathname]);
+  const { data, setData, reload } = useResource(
+    () => request<{ unread: number; items: ApplicantNotification[] }>(JOB_BOARD_ROUTES.me.notifications),
+    [pathname],
+    5_000,
+  );
 
   function toggle() {
     const next = !open;
     setOpen(next);
     if (next && data?.unread) {
-      request(JOB_BOARD_ROUTES.me.readNotifications, { body: {} }).catch(() => {});
-      setData({ ...data, unread: 0 });
+      request(JOB_BOARD_ROUTES.me.readNotifications, { body: {} }).then(() => {
+        setData({ ...data, unread: 0 });
+        reload();
+      }).catch(() => {});
     }
   }
 

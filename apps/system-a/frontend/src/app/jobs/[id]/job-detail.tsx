@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Buildings, CalendarBlank, CheckCircle, Clock, FileArrowUp, MapPin, UsersThree } from "@phosphor-icons/react";
 import type { MyApplication, MyApplicationDetail, PublicJobDetail, ScreeningAnswer } from "@bluetech/shared";
-import { buildPath, JOB_BOARD_ROUTES, RESUME_FORM_FIELD, RESUME_MAX_BYTES, RESUME_MIME_TYPES } from "@bluetech/shared";
+import { buildPath, JOB_BOARD_ROUTES, MAX_APPLICATION_SUBMISSIONS, RESUME_FORM_FIELD, RESUME_MAX_BYTES, RESUME_MIME_TYPES } from "@bluetech/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -25,6 +25,11 @@ export default function JobDetailView({ id }: { id: string }) {
   );
   const isApplicant = account?.role === "APPLICANT";
   const mine = useResource(() => (isApplicant ? request<MyApplication[]>(JOB_BOARD_ROUTES.me.applications) : Promise.resolve([])), [isApplicant]);
+  const previous = mine.data?.find((a) => a.job_id === id);
+  const withdrawnId = previous?.status === "WITHDRAWN" ? previous.id : null;
+  const history = useResource(() => withdrawnId ? request<MyApplicationDetail>(buildPath(JOB_BOARD_ROUTES.me.application, { id: withdrawnId })) : Promise.resolve(null), [withdrawnId]);
+  const submissions = Math.max(1, history.data?.live?.timeline.filter((event) => event.status === "APPLIED").length ?? 1);
+  const limitReached = !!withdrawnId && submissions >= MAX_APPLICATION_SUBMISSIONS;
   const [applying, setApplying] = useState(false);
 
   if (job.error) return <main className="page container"><LoadError error={job.error} onRetry={job.reload} /></main>;
@@ -78,7 +83,7 @@ export default function JobDetailView({ id }: { id: string }) {
             </section>
           )}
 
-          {applying && isApplicant && !existing && <ApplyForm job={j} onCancel={() => setApplying(false)} />}
+          {applying && isApplicant && !existing && !limitReached && <ApplyForm job={j} onCancel={() => setApplying(false)} />}
         </article>
 
         <aside className="detail-side">
@@ -109,9 +114,10 @@ export default function JobDetailView({ id }: { id: string }) {
               </div>
             ) : (
               <div className="side-cta">
-                <button className="btn btn-primary btn-block" disabled={applying} onClick={() => { setApplying(true); requestAnimationFrame(() => document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>
-                  {applying ? "Fill in the form below" : "Apply for this role"}
+                <button className="btn btn-primary btn-block" disabled={applying || limitReached || (!!withdrawnId && history.loading)} onClick={() => { setApplying(true); requestAnimationFrame(() => document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>
+                  {limitReached ? "Application limit reached" : applying ? "Fill in the form below" : withdrawnId ? "Apply again" : "Apply for this role"}
                 </button>
+                {withdrawnId && <p>{limitReached ? `You have used all ${MAX_APPLICATION_SUBMISSIONS} submissions for this job.` : `You can submit up to ${MAX_APPLICATION_SUBMISSIONS} times, including your first application. ${submissions} used. Reapplying keeps your reference and timeline.`}</p>}
                 {j.screening_questions.length > 0 && <p>Includes {j.screening_questions.length} short {j.screening_questions.length === 1 ? "question" : "questions"}.</p>}
               </div>
             )}

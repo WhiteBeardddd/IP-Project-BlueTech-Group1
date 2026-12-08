@@ -280,6 +280,21 @@ a.job-row:hover .job-arrow { color: var(--accent); transform: translateX(3px); }
 .tracker li.current .tracker-label { color: var(--ink); font-weight: 650; }
 .tracker.is-closed li.done .tracker-dot { border-color: var(--muted); background: var(--muted); }
 .tracker.is-closed li.done:not(:first-child)::before { background: var(--muted); }
+.offer-confirm { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); }
+.offer-confirm::backdrop { background: rgb(26 32 42 / .4); backdrop-filter: blur(3px); }
+.offer-confirm-content { position: relative; display: grid; gap: 16px; padding: 32px; }
+.offer-confirm-close { position: absolute; top: 12px; right: 12px; }
+.offer-confirm-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); }
+.offer-confirm-icon.is-decline { background: var(--danger-soft); color: var(--danger); }
+.offer-confirm h2 { font-size: 25px; }
+.offer-confirm-role { margin: -8px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.offer-confirm #offer-confirm-description { margin: 0; color: var(--ink-2); }
+.offer-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+@media (max-width: 480px) {
+  .offer-confirm-content { padding: 28px 20px 20px; }
+  .offer-confirm-actions { flex-direction: column-reverse; }
+  .offer-confirm-actions .btn { width: 100%; }
+}
 .status-card { display: grid; gap: 8px; margin-bottom: 20px; padding: 22px 24px; border-radius: var(--r-surface); border: 1px solid var(--line); background: var(--surface); box-shadow: inset 4px 0 0 var(--accent); }
 .status-card h2 { font-size: 20px; }
 .status-card p { color: var(--ink-2); }

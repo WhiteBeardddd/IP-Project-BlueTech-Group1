@@ -7,7 +7,7 @@ export interface ChatKnowledge extends CareersChatSource {
 export const CHAT_KNOWLEDGE: ChatKnowledge[] = [
   {
     id: 'apply', title: 'How to apply', href: '/jobs',
-    text: 'Anyone can browse published jobs. To apply, create an applicant account or sign in, open a job, upload your resume, add your contact details and cover letter if needed, answer its required screening questions, and submit. An applicant cannot apply twice to the same job. Applications are submitted through this website, not this chat.',
+    text: 'Anyone can browse published jobs. To apply, create an applicant account or sign in, open a job, upload your resume, add your contact details and cover letter if needed, answer its required screening questions, and submit. Active duplicate applications are blocked. After withdrawal, the same account may reapply to an open job up to 3 total submissions, including the first application. Applications are submitted through this website, not this chat.',
   },
   {
     id: 'resume', title: 'Resume requirements', href: '/jobs',
@@ -27,7 +27,7 @@ export const CHAT_KNOWLEDGE: ChatKnowledge[] = [
   },
   {
     id: 'withdraw', title: 'Withdraw an application', href: '/applications',
-    text: 'You can withdraw an unfinished application from My applications. Withdrawn, rejected and hired applications are closed; they cannot be reopened through the applicant workflow. The assistant cannot withdraw or change an application.',
+    text: 'You can withdraw an unfinished application from My applications. A withdrawn application may reopen by applying again while the job is open, up to 3 total submissions per account and job, including the first application. Rejected and hired applications cannot reopen. The assistant cannot withdraw, reopen or change an application for you.',
   },
   {
     id: 'account', title: 'Your applicant account', href: '/register',
@@ -67,11 +67,11 @@ export const CHAT_KNOWLEDGE: ChatKnowledge[] = [
   },
   {
     id: 'multiple-applications', title: 'Apply to more than one role', href: '/jobs',
-    text: 'An applicant can apply to different published jobs using the same applicant account. Each application has its own reference and status. The system rejects another application from that account to the same job, including a job with a previously closed application. This does not establish a company-wide application limit or guarantee that applying to several roles improves your chances. Do not suggest creating another account to bypass the duplicate rule.',
+    text: 'An applicant can apply to different published jobs using the same applicant account. Each job application has its own reference and status. Another submission to the same job is blocked unless the previous application was withdrawn and fewer than 3 total submissions have been used for that account and job. Reapplying keeps the same reference and timeline. Rejected and hired applications cannot reopen. This does not establish a company-wide limit across different jobs or guarantee that applying to several roles improves your chances. Do not suggest creating another account to bypass these rules.',
   },
   {
     id: 'application-changes', title: 'Change a submitted application', href: '/applications',
-    text: 'Review your resume, cover letter, contact details and screening answers before submitting. The current applicant portal does not offer an edit or resume-replacement action on a submitted application. Editing your profile is available at /profile, but does not rewrite the application snapshot already sent to HRMS. Withdrawing does not enable a second application to the same job from the same account. The assistant cannot replace attachments or change submitted answers; ask the employer through an actually published contact channel if a correction is needed.',
+    text: 'Review your resume, cover letter, contact details and screening answers before submitting. The applicant portal does not offer an edit or resume-replacement action on an active application. Editing your profile at /profile does not rewrite an existing application. After withdrawal, you may apply again while the job remains open, up to 3 total submissions per account and job: the first application plus 2 reapplications. Reapplying reopens the same record and reference, preserves its timeline, accepts a new resume and answers, and restarts at Application received. After 3 submissions, further reapplications are blocked. Do not suggest creating another account to bypass the limit. The assistant cannot submit, withdraw or change applications for you.',
   },
   {
     id: 'upload-help', title: 'Troubleshoot a resume upload', href: '/jobs',

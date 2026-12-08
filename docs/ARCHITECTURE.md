@@ -41,7 +41,7 @@ All routes are under `/integration/v1` on the HRMS and require `x-bluetech-api-k
 |---|---|
 | `GET /company` | Company profile and open roles per department |
 | `GET /jobs`, `GET /jobs/:id` | Open jobs only (drafts and closed jobs are invisible) |
-| `POST /applications` | Multipart: résumé file plus fields. Checks the file's magic bytes, required screening answers, and one application per applicant per job |
+| `POST /applications` | Multipart: résumé file plus fields. Checks the file's magic bytes and required screening answers. Blocks active duplicates; a withdrawn record may reopen up to 3 total submissions per account/job, retaining its reference and timeline. Migration 205 enforces the cap under a row lock. |
 | `GET /applications/:id?applicant_ref=` | The applicant's view, including timeline and offer |
 | `POST /applications/:id/offer-response` | Accept or decline an offer |
 | `POST /applications/:id/withdraw` | Applicant withdraws |

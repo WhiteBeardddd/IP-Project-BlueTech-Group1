@@ -11,7 +11,7 @@ import { EmptyState, LoadError, StatusPill } from "../components/ui";
 
 export default function MyApplicationsPage() {
   const { request, account } = useAuth();
-  const apps = useResource(() => request<MyApplication[]>(JOB_BOARD_ROUTES.me.applications), []);
+  const apps = useResource(() => request<MyApplication[]>(JOB_BOARD_ROUTES.me.applications), [], 5_000);
   const list = apps.data ?? [];
   const active = list.filter((a) => !isFinal(a.status));
   const closed = list.filter((a) => isFinal(a.status));

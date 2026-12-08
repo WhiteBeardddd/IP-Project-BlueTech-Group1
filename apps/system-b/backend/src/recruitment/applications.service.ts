@@ -383,16 +383,37 @@ export class ApplicationsService {
 
     const dup = await this.db
       .from('applications')
-      .select('id')
+      .select('id, status, resume_path, updated_at')
       .eq('job_id', job.id)
       .eq('applicant_ref', body.applicant_ref)
       .maybeSingle();
     if (dup.error) throw toHttpException(dup.error);
-    if (dup.data) throw new ConflictException('You have already applied to this job');
+    if (dup.data && dup.data.status !== 'WITHDRAWN') throw new ConflictException('You have already applied to this job');
 
     const resumePath = `${job.id}/${randomUUID()}${ext}`;
     await this.resumes.upload(resumePath, file!.buffer, mime);
+    let saved = false;
     try {
+      if (dup.data) {
+        const result = await this.db.rpc('reapply_application', {
+          p_application_id: dup.data.id,
+          p_applicant_ref: body.applicant_ref,
+          p_expected_updated_at: dup.data.updated_at,
+          p_full_name: body.full_name.trim(),
+          p_email: body.email.toLowerCase(),
+          p_contact_number: body.contact_number?.trim() || null,
+          p_cover_letter: body.cover_letter?.trim() || null,
+          p_resume_path: resumePath,
+          p_answers: answers,
+        });
+        if (result.error) throw toHttpException(result.error);
+        if (!result.data?.length) throw new ConflictException('The application changed in the meantime; reload');
+        saved = true;
+        this.dispatcher.kick();
+        await this.resumes.remove(dup.data.resume_path);
+        await this.activity.log('application.reapplied', `${body.full_name.trim()} reapplied for ${job.title}`, { entityId: dup.data.id });
+        return this.views.load(dup.data.id);
+      }
       for (let attempt = 0; attempt < 3; attempt++) {
         const res = await this.db
           .from('applications')
@@ -412,6 +433,7 @@ export class ApplicationsService {
         if (res.error?.code === '23505' && res.error.message.includes('reference_code')) continue;
         if (res.error?.code === '23505') throw new ConflictException('You have already applied to this job');
         if (res.error) throw toHttpException(res.error);
+        saved = true;
 
         await this.db.from('application_events').insert({
           application_id: res.data.id,
@@ -426,7 +448,8 @@ export class ApplicationsService {
       }
       throw new InternalServerErrorException('Could not allocate a reference code, please retry');
     } catch (err) {
-      await this.resumes.remove(resumePath);
+      // A later history/logging failure must not delete an already attached resume.
+      if (!saved) await this.resumes.remove(resumePath);
       throw err;
     }
   }

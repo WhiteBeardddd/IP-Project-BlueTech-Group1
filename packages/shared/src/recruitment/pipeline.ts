@@ -20,6 +20,9 @@ export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 export const CLOSED_OUTCOMES = ['REJECTED', 'WITHDRAWN'] as const;
 export type ClosedOutcome = (typeof CLOSED_OUTCOMES)[number];
 
+/** First submission plus two reapplications after withdrawal. Mirrors SQL migration 205. */
+export const MAX_APPLICATION_SUBMISSIONS = 3;
+
 export type ApplicationStatus = PipelineStage | ClosedOutcome;
 export const APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   ...PIPELINE_STAGES,

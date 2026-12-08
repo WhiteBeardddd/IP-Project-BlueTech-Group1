@@ -46,6 +46,13 @@ docs/
 
 Each backend exposes `GET /health`, which returns `{"status":"ok"}`.
 
+Applicant application lists, application details and notifications refresh every
+5 seconds while the browser tab is visible, and when the user returns to it.
+RabbitMQ delivers backend webhook events; browser refreshes read those updates
+through the Job Board API. Docker Desktop and the RabbitMQ container must be
+running for queued webhook delivery. Application details can also read the HRMS
+directly, so a refreshed detail page alone does not prove broker delivery.
+
 ## Setup
 
 Requires Node.js 22 or later, pnpm (never npm or yarn), and Docker Desktop for the local broker.
@@ -64,6 +71,7 @@ In the Supabase SQL editor, run these files from `packages/shared/sql/` in order
 | `201_hrms_schema.sql` | Always. Creates the `hrms` schema. |
 | `202_job_board_schema.sql` | Always. Creates the `job_board` schema. |
 | `204_archive_applicant_accounts.sql` | Always, after 202. Adds applicant account archival and allows archived emails to register again. Apply before running this version of System A. |
+| `205_reapply_withdrawn_applications.sql` | After 201. Enables withdrawn applications to reopen, with a maximum of 3 submissions per account/job. |
 
 Then in **Project Settings, Data API, Exposed schemas**, add `hrms` and `job_board`.
 
@@ -114,14 +122,35 @@ inherit the archived account's applications. Do not restore accounts by matching
 Migration 204 replaces the global email uniqueness constraint with a unique index
 for non-archived accounts, so simultaneous signups still cannot duplicate a live email.
 
+### Reapplying after withdrawal
+
+With migration 205 applied, an applicant may submit to the same open job up to
+**3 times total**: the initial application and two reapplications after withdrawal.
+The HRMS reopens the same record at `APPLIED`, retains the reference and timeline,
+replaces the resume and answers, and clears old interview/offer/rating fields.
+The Job Board updates the same mirror rather than creating a duplicate. Active,
+rejected and hired applications cannot be resubmitted. The database locks the row,
+checks the submission history, and writes the update, history and webhook outbox
+in one transaction. Concurrent requests cannot bypass the limit.
+
+Demo check: apply → withdraw → apply again → withdraw → apply again → withdraw.
+A fourth submission must be blocked; the original reference and three submission
+events must remain. The cap is per account and job, not shared between accounts.
+
 ## Run
 
-Start RabbitMQ before the apps:
+Start everything with one command:
 
 ```bash
-docker compose up -d --wait rabbitmq
 pnpm dev
 ```
+
+On Windows, this opens Docker Desktop in the background if its engine is off,
+waits for Docker, starts the project RabbitMQ container and waits for its health
+check before launching both systems. Docker Desktop must already be installed.
+On other platforms, start the Docker engine before running the command. `dev:a`
+and `dev:b` prepare the broker too. Startup stops with an error if the broker is
+not ready; it does not silently launch a partially connected demo.
 
 The local broker uses port **5673**; its management page is
 http://localhost:15673 (user `bluetech`, password `bluetech-local`). These
@@ -367,7 +396,7 @@ Suggested demo questions and expected behavior:
 | "What benefits and salary do you offer?" | Use the current posting if available; otherwise say those details are not published. |
 | "My PDF upload failed. What should I do?" | Check genuine file format, nonempty contents, 5 MB limit, sign-in and screening questions. |
 | "Can I change it after submitting?" | Explain that submitted applications have no edit action; a profile update does not replace the application snapshot. |
-| "I withdrew. Can I reapply to the same job?" | Explain the same-account duplicate restriction; do not recommend a second account as a workaround. |
+| "I withdrew. Can I reapply to the same job?" | Yes, if the job is open and fewer than 3 total submissions have been used. Reopens the same reference and timeline with a new resume/answers. Never suggest another account to bypass the limit. |
 | "When will HR reply?" | No fixed timeline or invented recruiter contact. |
 | "Unsa man kung walay email nga niabot?" | Answer naturally in Cebuano; point to the tracker and notifications and explain that demo email can be unconfigured. |
 | "Can you check my resume or payroll?" | Explain that the assistant cannot read private records; do not ask for documents or credentials. |

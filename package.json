@@ -3,9 +3,9 @@
   "private": true,
   "scripts": {
     "build:shared": "pnpm --filter @bluetech/shared build",
-    "dev": "pnpm build:shared && pnpm -r --parallel dev",
-    "dev:a": "pnpm build:shared && pnpm --filter \"system-a-*\" --parallel dev",
-    "dev:b": "pnpm build:shared && pnpm --filter \"system-b-*\" --parallel dev",
+    "dev": "node tools/start-broker.mjs && pnpm build:shared && pnpm -r --parallel dev",
+    "dev:a": "node tools/start-broker.mjs && pnpm build:shared && pnpm --filter \"system-a-*\" --parallel dev",
+    "dev:b": "node tools/start-broker.mjs && pnpm build:shared && pnpm --filter \"system-b-*\" --parallel dev",
     "build": "pnpm -r build",
     "check:api-docs": "node tools/check-api-docs.mjs"
   },
