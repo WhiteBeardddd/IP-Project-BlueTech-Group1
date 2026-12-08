@@ -66,10 +66,13 @@ export class AccountsService {
     id: string,
     patch: { full_name?: string; contact_number?: string | null; headline?: string | null; location?: string | null },
   ): Promise<JobBoardAccount> {
-    if (Object.keys(patch).length === 0) throw new BadRequestException('Nothing to update');
     const clean = Object.fromEntries(
-      Object.entries(patch).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v]),
+      // DTO instances carry every optional field as undefined; drop those so only sent fields count.
+      Object.entries(patch)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v]),
     ) as Partial<Pick<JobBoardAccount, 'full_name' | 'contact_number' | 'headline' | 'location'>>;
+    if (Object.keys(clean).length === 0) throw new BadRequestException('Nothing to update');
     if ('full_name' in clean && !clean.full_name) throw new BadRequestException('Name cannot be empty');
     return unwrap(
       await this.db.from('accounts').update(clean).eq('id', id).select(ACCOUNT_COLUMNS).single(),
