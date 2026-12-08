@@ -63,6 +63,7 @@ In the Supabase SQL editor, run these files from `packages/shared/sql/` in order
 | `200_move_to_silo_schemas.sql` | Only if the project already has the old `public` tables. It moves HR data into `hrms` and drops the old Job Board tables. |
 | `201_hrms_schema.sql` | Always. Creates the `hrms` schema. |
 | `202_job_board_schema.sql` | Always. Creates the `job_board` schema. |
+| `204_archive_applicant_accounts.sql` | Always, after 202. Adds applicant account archival and allows archived emails to register again. Apply before running this version of System A. |
 
 Then in **Project Settings, Data API, Exposed schemas**, add `hrms` and `job_board`.
 
@@ -93,6 +94,25 @@ pnpm --filter system-a-backend create-admin portal@bluetech.local "a-strong-pass
 ```
 
 The first creates an HRMS Admin, who can add HR Managers, HR Staff and Talent Acquisition users under **Users & roles**. The second creates a Job Board portal admin. Applicants register themselves.
+
+### Applicant account deletion
+
+Applicants can open **Your profile → Delete account**, enter their current password,
+and confirm archival. `DELETE /me/account` requires an applicant bearer token and
+`{ "password": "current-password" }`; it returns 204. Admins cannot use this endpoint.
+The backend sets `job_board.accounts.archived_at`, suspends the account and replaces
+its password hash. Existing tokens stop working because every authenticated request
+checks the account against the database. Archived accounts are excluded from login,
+normal portal account lists/counts and future webhook notifications/emails.
+
+This is a soft deletion, not permanent erasure. The original account, profile,
+application mirrors, notifications, HRMS recruitment records and résumés remain
+stored for history. The account's archive timestamp identifies its related records.
+It does not automatically withdraw applications or remove a separate HRMS employee
+account. A new signup with the same email gets a new account ID and cannot access or
+inherit the archived account's applications. Do not restore accounts by matching email.
+Migration 204 replaces the global email uniqueness constraint with a unique index
+for non-archived accounts, so simultaneous signups still cannot duplicate a live email.
 
 ## Run
 

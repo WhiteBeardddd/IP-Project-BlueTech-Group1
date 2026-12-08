@@ -1,7 +1,8 @@
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiExtraModels, getSchemaPath } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiExtraModels, ApiOperation, getSchemaPath } from '@nestjs/swagger';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -15,7 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { RESUME_FORM_FIELD, RESUME_MAX_BYTES } from '@bluetech/shared';
 import { AccountsService } from '../accounts/accounts.service.js';
 import { CurrentAccount, Roles } from '../auth/auth.decorators.js';
-import { UpdateProfileBody } from '../auth/auth.dto.js';
+import { DeleteApplicantAccountBody, UpdateProfileBody } from '../auth/auth.dto.js';
 import type { AuthAccount } from '../auth/auth.types.js';
 import type { UploadedResume } from '../common/resume-file.js';
 import { ApplyBody, OfferResponseBody, WithdrawBody } from './applicant.dto.js';
@@ -30,6 +31,13 @@ export class ApplicantController {
     private readonly applicant: ApplicantService,
     private readonly accounts: AccountsService,
   ) {}
+
+  @Delete('me/account')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete your applicant account (archive records and release the email for a fresh signup)' })
+  deleteAccount(@CurrentAccount() account: AuthAccount, @Body() body: DeleteApplicantAccountBody) {
+    return this.accounts.archiveApplicant(account.id, body.password);
+  }
 
   @Post('jobs/:id/apply')
   @ApiConsumes('multipart/form-data')

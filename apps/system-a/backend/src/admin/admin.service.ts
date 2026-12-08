@@ -18,8 +18,8 @@ export class AdminService {
     const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
     const [accounts, apps, calls, lastWebhook, latency] = await Promise.all([
-      db.from('accounts').select('status, created_at').eq('role', 'APPLICANT'),
-      db.from('applications').select('status'),
+      db.from('accounts').select('status, created_at').eq('role', 'APPLICANT').is('archived_at', null),
+      db.from('applications').select('status, accounts!inner(archived_at)').is('accounts.archived_at', null),
       db.from('integration_log').select('direction, target, ok, duration_ms').gte('created_at', since24h),
       db
         .from('integration_log')

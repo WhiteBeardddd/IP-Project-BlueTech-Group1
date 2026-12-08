@@ -7,6 +7,11 @@ import { mirrorPatch, firstName } from '../applicant/applicant.service.js';
 import { describeChange, verifySignature } from '../webhooks/webhooks.service.js';
 import { HrmsClient, HrmsUnavailableException } from './hrms-client.service.js';
 import type { IntegrationLogService } from './integration-log.service.js';
+import { WebhooksService } from '../webhooks/webhooks.service.js';
+import type { SupabaseService } from '../supabase/supabase.service.js';
+import type { PortalService } from '../portal/portal.service.js';
+import type { MailService } from './mail.service.js';
+import type { HrmsWebhookEvent } from '@bluetech/shared';
 
 const SECRET = 'shared-integration-key';
 const sign = (body: string, secret = SECRET) =>
@@ -24,6 +29,34 @@ describe('verifySignature', () => {
     expect(verifySignature(Buffer.from(body + ' '), sign(body), SECRET)).toBe(false);
     expect(verifySignature(Buffer.from(body), undefined, SECRET)).toBe(false);
     expect(verifySignature(Buffer.from(body), 'md5=abc', SECRET)).toBe(false);
+  });
+});
+
+describe('webhooks for archived applicants', () => {
+  it('acknowledges delivery without creating notifications or sending email to the reused address', async () => {
+    const account = {
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    const inbox = {
+      insert: vi.fn().mockResolvedValue({ error: null }), update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockResolvedValue({ error: null }),
+    };
+    const db = { from: vi.fn((table: string) => {
+      if (table === 'accounts') return account;
+      if (table === 'webhook_inbox') return inbox;
+      throw new Error(`Unexpected write to ${table}`);
+    }) };
+    const mail = { send: vi.fn() };
+    const config = { get: () => SECRET } as unknown as ConfigService;
+    const service = new WebhooksService({ db } as unknown as SupabaseService, {} as PortalService, mail as unknown as MailService, { record: vi.fn() } as unknown as IntegrationLogService, config);
+    const event = { event_id: 'event-1', event_type: 'application.updated', data: { application: { applicant_ref: 'old-account' }, change: { to: 'SCREENING' } } } as unknown as HrmsWebhookEvent;
+    const body = JSON.stringify(event);
+    await expect(service.receive(Buffer.from(body), sign(body), event)).resolves.toEqual({ received: true, duplicate: false });
+    expect(account.eq).toHaveBeenCalledWith('id', 'old-account');
+    expect(account.is).toHaveBeenCalledWith('archived_at', null);
+    expect(mail.send).not.toHaveBeenCalled();
+    expect(inbox.update).toHaveBeenCalledWith(expect.objectContaining({ processed_at: expect.any(String), error: null }));
   });
 });
 

@@ -1,5 +1,12 @@
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import type { JobBoardLoginDto, RegisterApplicantDto, UpdateProfileDto } from '@bluetech/shared';
+import type { DeleteApplicantAccountDto, JobBoardLoginDto, RegisterApplicantDto, UpdateProfileDto } from '@bluetech/shared';
+
+export class DeleteApplicantAccountBody implements DeleteApplicantAccountDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(72)
+  password: string;
+}
 
 export class LoginBody implements JobBoardLoginDto {
   @IsEmail()

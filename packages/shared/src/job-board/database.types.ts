@@ -34,6 +34,7 @@ export type AccountsRow = {
   location: string | null;
   created_at: ISODateTime;
   last_login_at: ISODateTime | null;
+  archived_at: ISODateTime | null;
 };
 export type AccountsInsert = InsertOf<AccountsRow, 'email' | 'password' | 'full_name'>;
 

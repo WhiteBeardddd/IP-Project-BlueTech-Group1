@@ -119,6 +119,12 @@ img { max-width: 100%; display: block; }
 .text-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
 .text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .text-link.danger { color: var(--danger); }
+
+.account-deletion { margin-top: 32px; border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); }
+.account-deletion h2 { margin: 0 0 12px; font-size: 20px; }
+.account-deletion p { margin-bottom: 16px; color: var(--muted); }
+.account-delete-confirm { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; }
+.account-delete-confirm input { width: 18px; height: 18px; flex: none; margin-top: 2px; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 20px; color: var(--muted); font-size: 14px; font-weight: 550; }
 .back-link:hover { color: var(--ink); }
 

@@ -102,6 +102,10 @@ export interface UpdateProfileDto {
   location?: string | null;
 }
 
+export interface DeleteApplicantAccountDto {
+  password: string;
+}
+
 export interface ApplyDto {
   cover_letter?: string | null;
   contact_number?: string | null;

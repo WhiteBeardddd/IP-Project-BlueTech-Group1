@@ -21,6 +21,7 @@ export const JOB_BOARD_ROUTES = {
   job: '/jobs/:id',
   apply: '/jobs/:id/apply',
   me: {
+    account: '/me/account',
     profile: '/me/profile',
     applications: '/me/applications',
     application: '/me/applications/:id',

@@ -2,7 +2,7 @@
   "info": {
     "name": "BlueTech + CubeTech integration demo",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Import with BlueTech.local.postman_environment.json. Fill credentials and integration_key locally. Execute requests individually. The last two folders call external services or change real demo data; do not run the whole collection blindly. For every backend route, import each /docs-json URL into Postman."
+    "description": "Import with BlueTech.local.postman_environment.json. Fill credentials and integration_key locally. Execute requests individually. Folders 5 onward call external services or change real demo data; do not run the whole collection blindly. For every backend route, import each /docs-json URL into Postman."
   },
   "item": [
     {
@@ -675,6 +675,27 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "7. Delete your applicant account (run manually)",
+      "item": [
+        {
+          "name": "Archive signed-in applicant and release their email",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{job_board_token}}", "type": "string" }] },
+            "url": "{{job_board_url}}/me/account",
+            "description": "Requires migration 204 and an APPLICANT token with its current password. Archives the caller, retains history, revokes access and allows a fresh signup using the same email. It does not withdraw HRMS applications or delete an employee account. Use a disposable account. After 204, verify the old token is rejected and registering the same email returns a different account ID with no previous applications.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{job_board_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));", "if (pm.response.code === 204) pm.environment.unset(\"job_board_token\");"] } }]
         }
       ]
     }

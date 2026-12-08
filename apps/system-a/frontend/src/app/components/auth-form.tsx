@@ -15,7 +15,8 @@ function safeNext(raw: string | null): string | null {
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const { ready, account, login, register } = useAuth();
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +57,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           {mode === "login" ? "Sign in to apply and check on your applications." : "One account for every BlueTech role you apply to."}
         </p>
         <form className="form" onSubmit={submit}>
+          {mode === "register" && params.get("deleted") === "1" && <Alert tone="success">Your account has been deleted and its records archived. You can create a fresh account using the same email.</Alert>}
           {error && <Alert>{error}</Alert>}
           {mode === "register" && (
             <label className="field"><span className="label">Full name</span><input name="full_name" autoComplete="name" required maxLength={150} /></label>

@@ -116,7 +116,9 @@ export class WebhooksService {
       .from('accounts')
       .select('id, email, full_name')
       .eq('id', view.applicant_ref)
+      .is('archived_at', null)
       .maybeSingle();
+    if (account.error) throw toHttpException(account.error);
     if (!account.data) {
       this.logger.warn(`Webhook for unknown applicant ${view.applicant_ref}; acknowledged without changes`);
       return;
