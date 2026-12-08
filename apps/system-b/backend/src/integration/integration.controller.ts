@@ -68,6 +68,11 @@ export class IntegrationController {
     return this.applications.submit(body, resume);
   }
 
+  @Get('applications/status/:referenceCode')
+  applicationStatus(@Param('referenceCode') referenceCode: string) {
+    return this.applications.statusByReference(referenceCode);
+  }
+
   @Get('applications/:id')
   application(@Param('id', ParseUUIDPipe) id: string, @Query() query: ApplicantRefQuery) {
     return this.applications.applicantView(id, query.applicant_ref);

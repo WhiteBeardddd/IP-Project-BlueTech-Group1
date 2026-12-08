@@ -34,6 +34,7 @@ export const HRMS_INTEGRATION_ROUTES = {
   application: '/integration/v1/applications/:id',
   offerResponse: '/integration/v1/applications/:id/offer-response',
   withdraw: '/integration/v1/applications/:id/withdraw',
+  applicationStatus: '/integration/v1/applications/status/:referenceCode',
 } as const;
 
 export const JOB_BOARD_WEBHOOK_PATH = '/integration/v1/webhooks/hrms';
@@ -150,6 +151,23 @@ export interface ApplicantApplicationView {
   answers: ScreeningAnswer[];
   timeline: ApplicantTimelineEntry[];
   submitted_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+/**
+ * Lightweight status lookup by reference code
+ * (GET /integration/v1/applications/status/:referenceCode). Lets the Job Board
+ * check where an application stands, e.g. to reconcile its mirror if a
+ * webhook was missed, without the applicant_ref the full view needs.
+ */
+export interface ApplicationStatusLookup {
+  application_id: UUID;
+  reference_code: string;
+  status: ApplicationStatus;
+  status_label: string;
+  offer_status: OfferStatus | null;
+  /** hrms.employees.id, set once the applicant is hired. */
+  employee_id: UUID | null;
   updated_at: ISODateTime;
 }
 
