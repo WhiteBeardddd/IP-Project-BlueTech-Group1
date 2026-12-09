@@ -11,6 +11,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design: data owner
 
 ## Team workflow
 
+[CI and demo delivery](https://github.com/WhiteBeardddd/IP-Project-BlueTech-Group1/actions/workflows/ci.yml) validates PRs and pushes to
+`main`: lint, types, backend tests, production builds, API smoke checks and an
+isolated RabbitMQ delivery check. Successful `main` runs publish downloadable
+tested demo builds. See [docs/CI-CD.md](docs/CI-CD.md) for the exact scope, artifact
+instructions and local checks. No production credentials are used by CI.
+
 Create a feature branch from the latest `main`, commit and push that branch, then
 open a pull request targeting `main`. Include what changed and how you checked it.
 Have a teammate review before merging, then update your local `main`. Keep `.env`
