@@ -1,8 +1,41 @@
 import { Injectable } from '@nestjs/common';
-import { APPLICATION_STATUSES, type PortalOverview } from '@bluetech/shared';
+import {
+  APPLICATION_STATUS_LABELS,
+  APPLICATION_STATUSES,
+  buildPath,
+  HRMS_INTEGRATION_ROUTES,
+  type ApplicationStatus,
+  type ApplicationStatusLookup,
+  type HrmsStatusCheck,
+  type PortalOverview,
+} from '@bluetech/shared';
 import { HrmsClient } from '../integration/hrms-client.service.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { toHttpException } from '../supabase/supabase-error.js';
+
+type MirrorRow = { status: string; job_title: string; last_synced_at: string };
+
+/** Puts the Job Board's mirrored status next to the live HRMS status. */
+export function compareStatus(
+  referenceCode: string,
+  mirror: MirrorRow | null,
+  hrms: ApplicationStatusLookup,
+): HrmsStatusCheck {
+  const status = mirror?.status as ApplicationStatus | undefined;
+  return {
+    reference_code: referenceCode,
+    job_board: mirror && status
+      ? {
+          status,
+          status_label: APPLICATION_STATUS_LABELS[status] ?? mirror.status,
+          job_title: mirror.job_title,
+          last_synced_at: mirror.last_synced_at,
+        }
+      : null,
+    hrms,
+    in_sync: status === hrms.status,
+  };
+}
 
 /** Numbers for the portal admin's overview, including integration health. */
 @Injectable()
@@ -11,6 +44,24 @@ export class AdminService {
     private readonly supabase: SupabaseService,
     private readonly hrms: HrmsClient,
   ) {}
+
+  /** Live HRMS status for a reference code, compared with the Job Board's copy. */
+  async checkHrmsStatus(referenceCode: string): Promise<HrmsStatusCheck> {
+    const code = referenceCode.trim().toUpperCase();
+    const [mirror, hrms] = await Promise.all([
+      this.supabase.db
+        .from('applications')
+        .select('status, job_title, last_synced_at')
+        .eq('reference_code', code)
+        .limit(1)
+        .maybeSingle(),
+      this.hrms.get<ApplicationStatusLookup>(
+        buildPath(HRMS_INTEGRATION_ROUTES.applicationStatus, { referenceCode: code }),
+      ),
+    ]);
+    if (mirror.error) throw toHttpException(mirror.error);
+    return compareStatus(code, mirror.data, hrms);
+  }
 
   async overview(): Promise<PortalOverview> {
     const db = this.supabase.db;

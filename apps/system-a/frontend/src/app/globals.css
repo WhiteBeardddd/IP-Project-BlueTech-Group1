@@ -482,3 +482,20 @@ a.metric:hover { border-color: var(--accent); }
   .site-header .main-nav { display: flex; position: absolute; top: 64px; left: 0; right: 0; padding: 6px 12px; overflow-x: auto; border-bottom: 1px solid var(--line); background: var(--bg); }
   .site-main { padding-top: 46px; }
 }
+
+/* Admin: Check HRMS status */
+.hrms-check { display: grid; gap: 12px; margin-bottom: 24px; }
+.hrms-check h2 { margin: 0; font-size: 18px; }
+.hrms-check .hint { margin: 0; }
+.hrms-check-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hrms-check-form .field { flex: 1 1 220px; max-width: 320px; }
+.hrms-check-form input { text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.hrms-check-form .btn { min-height: 44px; }
+.hrms-check-result { display: grid; gap: 12px; }
+.hrms-check-result .alert { margin-bottom: 0; }
+.hrms-check-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; }
+.hrms-check-compare > div { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface-2); }
+.hrms-check-compare dt { color: var(--muted); font-size: 13px; font-weight: 600; }
+.hrms-check-compare dd { display: grid; justify-items: start; gap: 6px; margin: 0; }
+.hrms-check-compare .sub { color: var(--muted); font-size: 13px; }
+.hrms-check-compare .pill-neutral { background: var(--surface); border: 1px solid var(--line); }

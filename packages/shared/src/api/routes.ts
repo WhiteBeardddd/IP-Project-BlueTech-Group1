@@ -38,6 +38,7 @@ export const JOB_BOARD_ROUTES = {
     integrationLog: '/admin/integration/log',
     webhooks: '/admin/integration/webhooks',
     pingHrms: '/admin/integration/ping',
+    hrmsStatus: '/admin/integration/status/:referenceCode',
   },
 } as const;
 

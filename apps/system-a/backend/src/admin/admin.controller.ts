@@ -1,5 +1,5 @@
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, HttpCode } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, HttpCode } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service.js';
 import { CurrentAccount, Roles } from '../auth/auth.decorators.js';
 import type { AuthAccount } from '../auth/auth.types.js';
@@ -68,6 +68,15 @@ export class AdminController {
   @Get('integration/webhooks')
   webhookInbox() {
     return this.webhooks.inbox();
+  }
+
+  /** Compares the Job Board's copy of an application with the live HRMS status. */
+  @Get('integration/status/:referenceCode')
+  hrmsStatus(@Param('referenceCode') referenceCode: string) {
+    if (!/^[A-Za-z0-9-]{1,32}$/.test(referenceCode.trim())) {
+      throw new BadRequestException('Enter a reference code like BT-7KQ2MX');
+    }
+    return this.admin.checkHrmsStatus(referenceCode);
   }
 
   /** Checks the HRMS is reachable and refreshes cached jobs. */

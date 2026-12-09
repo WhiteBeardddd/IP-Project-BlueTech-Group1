@@ -171,6 +171,24 @@ export interface ApplicationStatusLookup {
   updated_at: ISODateTime;
 }
 
+/**
+ * Portal admin's "Check HRMS status" result: the Job Board's mirrored status
+ * next to the live HRMS status for one reference code.
+ */
+export interface HrmsStatusCheck {
+  reference_code: string;
+  /** The Job Board's copy, or null if the Job Board has no mirror row for this code. */
+  job_board: {
+    status: ApplicationStatus;
+    status_label: string;
+    job_title: string;
+    last_synced_at: ISODateTime;
+  } | null;
+  hrms: ApplicationStatusLookup;
+  /** True when the Job Board's copy matches the HRMS. */
+  in_sync: boolean;
+}
+
 // ---------- HRMS -> Job Board webhooks ----------
 export const HRMS_WEBHOOK_EVENTS = ['application.updated'] as const;
 export type HrmsWebhookEventType = (typeof HRMS_WEBHOOK_EVENTS)[number];

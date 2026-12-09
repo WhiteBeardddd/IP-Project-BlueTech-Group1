@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { formatDate, timeAgo } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 import { Alert, EmptyState, LoadError } from "../../components/ui";
+import HrmsStatusCheckPanel from "./hrms-status-check";
 
 export default function ApplicantsView() {
   const { request } = useAuth();
@@ -46,6 +47,7 @@ export default function ApplicantsView() {
         <h1>Applicant accounts</h1>
         <p className="section-lede">Suspend accounts that misuse the portal. To review someone’s application, use the HRMS.</p>
       </header>
+      <HrmsStatusCheckPanel />
       <div className="filters">
         <label className="filter-search"><span className="sr-only">Search</span><input type="search" placeholder="Name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></label>
         <label className="filter-select"><span className="sr-only">Status</span>
