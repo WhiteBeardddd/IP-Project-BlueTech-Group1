@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowRight, CalendarBlank } from "@phosphor-icons/react";
-import type { MyApplication } from "@bluetech/shared";
-import { isFinal, JOB_BOARD_ROUTES } from "@bluetech/shared";
+import type { MyApplication, MyApplicationDetail } from "@bluetech/shared";
+import { buildPath, isFinal, JOB_BOARD_ROUTES } from "@bluetech/shared";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { firstName, formatDateTime, timeAgo } from "@/lib/format";
@@ -15,7 +15,24 @@ export default function MyApplicationsPage() {
   const list = apps.data ?? [];
   const active = list.filter((a) => !isFinal(a.status));
   const closed = list.filter((a) => isFinal(a.status));
-  const offers = list.filter((a) => a.status === "OFFER").length;
+  // The mirror only knows the stage, so ask the live view whether each offer is still unanswered.
+  const offerIds = list.filter((a) => a.status === "OFFER").map((a) => a.id);
+  const offerKey = offerIds.join(",");
+  const pendingOffers = useResource(
+    () =>
+      offerIds.length
+        ? Promise.all(
+            offerIds.map((id) =>
+              request<MyApplicationDetail>(buildPath(JOB_BOARD_ROUTES.me.application, { id })).then(
+                (d) => !d.live || d.live.offer?.status === "PENDING",
+                () => true,
+              ),
+            ),
+          ).then((waiting) => waiting.filter(Boolean).length)
+        : Promise.resolve(0),
+    [offerKey],
+  );
+  const offers = pendingOffers.data ?? 0;
   const upcoming = active.filter((a) => a.next_step_at && new Date(a.next_step_at) > new Date()).sort((a, b) => a.next_step_at!.localeCompare(b.next_step_at!));
 
   return (
