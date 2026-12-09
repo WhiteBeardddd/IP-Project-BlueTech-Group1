@@ -178,7 +178,7 @@ export default function ApplicationView({ id }: { id: string }) {
               </div>
             </form>
           ) : (
-            <button type="button" className="text-link danger" onClick={() => setWithdrawing(true)}>Withdraw application</button>
+            <button type="button" className="btn btn-danger-outline" onClick={() => setWithdrawing(true)}>Withdraw application</button>
           )}
         </section>
       )}

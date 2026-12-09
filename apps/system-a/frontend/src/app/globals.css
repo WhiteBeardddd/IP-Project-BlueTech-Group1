@@ -114,6 +114,8 @@ img { max-width: 100%; display: block; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
 .btn-ghost:hover:not(:disabled) { border-color: transparent; background: var(--surface-2); color: var(--ink); }
 .btn-danger { border-color: var(--danger); background: var(--danger); color: #fff; }
+.btn-danger-outline { border-color: var(--danger); background: var(--surface); color: var(--danger); }
+.btn-danger-outline:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-soft); }
 .btn-lg { height: 48px; padding: 0 22px; font-size: 15px; }
 .btn-block { width: 100%; }
 .text-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
