@@ -7,7 +7,12 @@
     "dev:a": "node tools/start-broker.mjs && pnpm build:shared && pnpm --filter \"system-a-*\" --parallel dev",
     "dev:b": "node tools/start-broker.mjs && pnpm build:shared && pnpm --filter \"system-b-*\" --parallel dev",
     "build": "pnpm -r build",
-    "check:api-docs": "node tools/check-api-docs.mjs"
+    "start:demo": "node tools/start-broker.mjs && pnpm --parallel --filter \"system-*\" start:prod",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm --parallel --filter \"system-*-backend\" test && pnpm --parallel --filter \"system-*-backend\" test:e2e && node --test tools/*.test.mjs",
+    "check:api-docs": "node tools/check-api-docs.mjs",
+    "check:built-apps": "node tools/check-built-apps.mjs"
   },
   "packageManager": "pnpm@12.6.0"
 }

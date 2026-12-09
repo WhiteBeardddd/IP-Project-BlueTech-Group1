@@ -1,0 +1,95 @@
+name: CI and demo delivery
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-deliver:
+    name: Validate all apps and deliver demo build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      RABBITMQ_URL: amqp://ci:ci-only-password@127.0.0.1:5672
+    services:
+      rabbitmq:
+        image: rabbitmq:4-management
+        env:
+          RABBITMQ_DEFAULT_USER: ci
+          RABBITMQ_DEFAULT_PASS: ci-only-password
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the repository's pnpm version
+        uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3 # v6
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build shared contracts first
+        run: pnpm build:shared
+      - name: Lint all applications
+        run: pnpm lint
+      - name: Type-check all workspace packages
+        run: pnpm typecheck
+      - name: Run backend and startup tests
+        run: pnpm test
+      - name: Build all five workspace packages
+        run: pnpm -r --workspace-concurrency=1 build
+      - name: Smoke-test compiled apps, API docs, auth and RabbitMQ
+        run: pnpm check:built-apps
+      - name: Package the tested demo
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/bluetech-demo"
+          mkdir -p "$bundle"
+          git archive HEAD | tar -xf - -C "$bundle"
+          for app in packages/shared apps/system-a/backend apps/system-b/backend; do
+            cp -R "$app/dist" "$bundle/$app/dist"
+          done
+          for app in apps/system-a/frontend apps/system-b/frontend; do
+            mkdir -p "$bundle/$app/.next"
+            tar -C "$app/.next" --exclude='./cache' --exclude='./dev' -cf - . | tar -C "$bundle/$app/.next" -xf -
+          done
+          printf '%s\n' "$GITHUB_SHA" > "$bundle/SOURCE_COMMIT.txt"
+          cp docs/CI-CD.md "$bundle/BUILD-AND-RUN.md"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/bluetech-demo.tar.gz" bluetech-demo
+          cd "$RUNNER_TEMP"
+          sha256sum bluetech-demo.tar.gz > bluetech-demo.tar.gz.sha256
+      - name: Deliver downloadable build and checksum
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bluetech-demo-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bluetech-demo.tar.gz
+            ${{ runner.temp }}/bluetech-demo.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
