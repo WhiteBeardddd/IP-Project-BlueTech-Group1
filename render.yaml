@@ -1,0 +1,100 @@
+# Render Blueprint: deploys all four apps from this monorepo.
+# RabbitMQ is hosted separately (e.g. CloudAMQP); paste its amqps:// URL into RABBITMQ_URL.
+# Values marked `sync: false` are asked for when the Blueprint is created.
+# See docs/DEPLOY.md for the step-by-step guide.
+
+services:
+  # ---------- System B: HRMS API (also runs the RabbitMQ webhook consumer) ----------
+  - type: web
+    name: bluetech-hrms-api
+    runtime: node
+    plan: free
+    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-b-backend build
+    startCommand: cd apps/system-b/backend && node dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SYSTEM_B_JWT_SECRET
+        generateValue: true
+      - key: HRMS_INTEGRATION_API_KEY
+        generateValue: true
+      - key: RABBITMQ_URL
+        sync: false
+      - key: JOB_BOARD_API_URL # public URL of bluetech-jobs-api
+        sync: false
+      - key: SYSTEM_B_FRONTEND_URL # public URL of bluetech-hrms-web, no trailing slash
+        sync: false
+      - key: WEBHOOK_SWEEP_INTERVAL_MS
+        value: "5000"
+      - key: HOLIDAY_COUNTRY_CODE
+        value: PH
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+
+  # ---------- System A: Job Board API ----------
+  - type: web
+    name: bluetech-jobs-api
+    runtime: node
+    plan: free
+    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-a-backend build
+    startCommand: cd apps/system-a/backend && node dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SYSTEM_A_JWT_SECRET
+        generateValue: true
+      - key: HRMS_INTEGRATION_API_KEY # must match the HRMS value
+        fromService:
+          type: web
+          name: bluetech-hrms-api
+          envVarKey: HRMS_INTEGRATION_API_KEY
+      - key: HRMS_API_URL # public URL of bluetech-hrms-api
+        sync: false
+      - key: SYSTEM_A_FRONTEND_URL # public URL of bluetech-jobs-web, no trailing slash
+        sync: false
+      - key: PUBLIC_APP_URL # same as SYSTEM_A_FRONTEND_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+  # ---------- System B: HRMS frontend ----------
+  - type: web
+    name: bluetech-hrms-web
+    runtime: node
+    plan: free
+    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-b-frontend build
+    startCommand: cd apps/system-b/frontend && node_modules/.bin/next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_PUBLIC_API_URL # public URL of bluetech-hrms-api; baked in at build time
+        sync: false
+
+  # ---------- System A: Job Board frontend ----------
+  - type: web
+    name: bluetech-jobs-web
+    runtime: node
+    plan: free
+    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-a-frontend build
+    startCommand: cd apps/system-a/frontend && node_modules/.bin/next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_PUBLIC_API_URL # public URL of bluetech-jobs-api; baked in at build time
+        sync: false
