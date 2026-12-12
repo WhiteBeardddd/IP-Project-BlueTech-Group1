@@ -9,7 +9,7 @@ services:
     name: bluetech-hrms-api
     runtime: node
     plan: free
-    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-b-backend build
+    buildCommand: export PATH=$HOME/.pnpm-cli/bin:$PATH && npm install -g --prefix $HOME/.pnpm-cli pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-b-backend build
     startCommand: cd apps/system-b/backend && node dist/main.js
     healthCheckPath: /health
     envVars:
@@ -43,7 +43,7 @@ services:
     name: bluetech-jobs-api
     runtime: node
     plan: free
-    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-a-backend build
+    buildCommand: export PATH=$HOME/.pnpm-cli/bin:$PATH && npm install -g --prefix $HOME/.pnpm-cli pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-a-backend build
     startCommand: cd apps/system-a/backend && node dist/main.js
     healthCheckPath: /health
     envVars:
@@ -78,7 +78,7 @@ services:
     name: bluetech-hrms-web
     runtime: node
     plan: free
-    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-b-frontend build
+    buildCommand: export PATH=$HOME/.pnpm-cli/bin:$PATH && npm install -g --prefix $HOME/.pnpm-cli pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-b-frontend build
     startCommand: cd apps/system-b/frontend && node_modules/.bin/next start -p $PORT
     envVars:
       - key: NODE_VERSION
@@ -91,7 +91,7 @@ services:
     name: bluetech-jobs-web
     runtime: node
     plan: free
-    buildCommand: npm install -g pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-a-frontend build
+    buildCommand: export PATH=$HOME/.pnpm-cli/bin:$PATH && npm install -g --prefix $HOME/.pnpm-cli pnpm@12.6.0 && pnpm install --frozen-lockfile && pnpm build:shared && pnpm --filter system-a-frontend build
     startCommand: cd apps/system-a/frontend && node_modules/.bin/next start -p $PORT
     envVars:
       - key: NODE_VERSION
